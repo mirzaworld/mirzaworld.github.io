@@ -1,326 +1,404 @@
-// The opening (film_script_v2 §1.3), 0 to 7.5 s, before the office.
-// EXT-1  0.0-2.5  the street: a 40-floor glass tower in rain; floor 22's screens turn red bay by bay.
-// EXT-2  2.5-5.5  from the opposite tower, through its wet window: floor 22 stands up and converges on the wall.
-// INT-1  5.5-7.5  handheld behind a colleague carrying folders to the corner office; the frosted band wipes.
-// Everything is procedural apart from one CC0 street lamp. Figures on screens are simulated.
+// The opening, "Zero-Week" (film_script_v3 §C), 0 to 9.2 s.
+// TV-1  0.0-6.0  a late news broadcast on a fictional channel; the live shot is a real render of the tower
+//                (RT_T) under the broadcast package. Floor 22's bays turn red inside the clip.
+// 6.0            matched transition: the renderer stops drawing the TV room and draws the tower directly,
+//                through the same frustum, so the picture continues without a cut.
+// EXT  6.0-9.2   the tower cam keeps zooming onto floor 22's corner; a shadow walks along the blinds.
+// No people and no rain: a dry, clear night. Everything is procedural; figures are fictional.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { V, seeded, canvasTex, speckle, place, skyline, rain, rig, smooth, clamp01, lerp } from './kit.js';
+import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
+import { V, seeded, canvasTex, skyline, smooth, clamp01, fovFor } from './kit.js';
 
-const FLOOR = 4, LEVEL = 22, Y22 = LEVEL * FLOOR, FRONT = 10, LEFT = -15;
-const RED = new THREE.Color(0xff4438), K4000 = new THREE.Color(0xffd9b0), K3000 = new THREE.Color(0xffb46b);
-const SANS = '"IBM Plex Sans", -apple-system, sans-serif', MONO = '"IBM Plex Mono", Menlo, monospace';
+const FLOOR = 4, LEVEL = 22, HALF = 18, BAYS = 24, BAY = 1.5, PANE_H = 3.0;
+const Y22 = (LEVEL - 1) * FLOOR;
+const CAM = V(-390, Y22 + 2, 580);                      // rooftop across the river, level with floor 22
+const T0 = V(0, 82, 0), T1 = V(-6, Y22 + 1.6, HALF), T2 = V(-13.0, Y22 + 1.55, HALF);
+const L0 = Math.log(15), L1 = Math.log(3.2), L2 = Math.log(0.5);
+const SANS = '-apple-system, "SF Pro Text", "Helvetica Neue", Arial, sans-serif', MONO = '"IBM Plex Mono", "SF Mono", Menlo, monospace';
+export const TV_END = 6.0, EXT_END = 9.2;
 
-// Atlas material: each instance picks one cell of a 2x2 texture.
-function atlasMat(map, extra = {}) {
-  const m = new THREE.MeshBasicMaterial({ map, ...extra });
-  m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aCell;')
-      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv = vMapUv * 0.5 + aCell;');
-  };
-  return m;
+// Picture vfov of the broadcast camera, in log space: Hermite segments with a continuous zoom speed at 6.0 s.
+function herm(p0, p1, m0, m1, dt, u) {
+  const u2 = u * u, u3 = u2 * u;
+  return (2 * u3 - 3 * u2 + 1) * p0 + (u3 - 2 * u2 + u) * dt * m0 + (-2 * u3 + 3 * u2) * p1 + (u3 - u2) * dt * m1;
+}
+export function pictureFov(t) {
+  const v = -0.5;
+  let L;
+  if (t <= 1) L = L0;
+  else if (t <= 6) L = herm(L0, L1, 0, v, 5, (t - 1) / 5);
+  else if (t <= 8.6) L = herm(L1, L2, v, 0, 2.6, (t - 6) / 2.6);
+  else L = L2;
+  return Math.exp(L);
 }
 
-export function createOpening({ env, small }) {
+// ---------- The tower's glass: procedural interior mapping per pane ----------
+const paneVS = /* glsl */`
+attribute vec4 aState;   // kind, lit, seed, red
+attribute float aS;      // position along the facade (m)
+varying vec2 vUv; varying vec3 vView; varying vec4 vState; varying float vS; varying float vDist;
+void main() {
+  vUv = uv; vState = aState; vS = aS;
+  vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
+  mat3 R = mat3(modelMatrix * instanceMatrix);
+  vView = transpose(R) * (wp.xyz - cameraPosition);
+  vec4 mv = viewMatrix * wp; vDist = -mv.z;
+  gl_Position = projectionMatrix * mv;
+}`;
+const paneFS = /* glsl */`
+uniform vec4 uWalk; uniform vec3 uFog; uniform float uFogD; uniform float uTime;
+varying vec2 vUv; varying vec3 vView; varying vec4 vState; varying float vS; varying float vDist;
+const vec3 K40 = vec3(1.0, 0.70, 0.43);
+const vec3 K30 = vec3(1.0, 0.52, 0.22);
+const vec3 RED = vec3(1.0, 0.055, 0.035);
+float hash(float n) { return fract(sin(n) * 43758.5453); }
+float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// One open-plan room behind the glass, continuous along the facade (no side walls).
+vec3 room(vec2 p, vec3 d, float kind, float lit, float seed, float red) {
+  float D = 6.5 + seed * 3.0, H = 3.0;
+  vec3 K = kind > 2.5 ? mix(K40, RED * 0.9, red * 0.55) : kind > 1.5 ? K30 : K40;
+  float tz = -D / min(d.z, -1e-4);
+  float ty = d.y > 0.0 ? (H - p.y) / d.y : -p.y / min(d.y, -1e-4);
+  float t = min(tz, ty);
+  vec3 h = vec3(p.x + vS + d.x * t, p.y + d.y * t, d.z * t);
+  vec3 c;
+  if (ty < tz) {
+    if (d.y > 0.0) {   // ceiling: recessed troffers on a 1.2 x 1.8 m grid
+      vec2 g = vec2(fract(h.x / 1.2), fract(-h.z / 1.8));
+      float tr = step(0.2, g.x) * step(g.x, 0.7) * step(0.25, g.y) * step(g.y, 0.6);
+      c = K * (0.06 + tr * 2.6) * lit;
+    } else {           // carpet, brighter under the lights
+      c = K * (0.05 + 0.05 * hash2(floor(h.xz * 2.0))) * lit;
+    }
+  } else {
+    c = K * (0.12 + 0.05 * smoothstep(0.0, 3.0, h.y)) * lit;   // back wall
+    if (kind > 2.5) c += RED * 0.3 * red * step(1.1, h.y) * step(h.y, 2.2) * step(0.3, fract(h.x / 4.0 + seed)) * step(fract(h.x / 4.0 + seed), 0.62);   // wall screens
+  }
+  // Furniture plane at mid depth: desk tops, monitor screens, partitions.
+  float Dm = 2.0 + seed * 1.4, tm = -Dm / min(d.z, -1e-4);
+  if (tm < t) {
+    vec2 m = vec2(p.x + vS + d.x * tm, p.y + d.y * tm);
+    float cell = floor(m.x / 1.6), u = fract(m.x / 1.6), r = hash(cell + seed * 17.0);
+    float desk = step(0.70, m.y) * step(m.y, 0.76) * step(0.05, u) * step(u, 0.95);
+    float panel = step(m.y, 1.15) * step(0.76, m.y) * step(0.5, r) * step(0.1, u) * step(u, 0.9);
+    float mon = step(0.84, m.y) * step(m.y, 1.12) * step(0.25, u) * step(u, 0.55) * step(0.25, r);
+    float legs = step(m.y, 0.7) * (step(0.06, u) * step(u, 0.09) + step(0.91, u) * step(u, 0.94));
+    if (desk + panel + legs > 0.0) c = K * 0.035 * lit;
+    if (mon > 0.0) c = (kind > 2.5 ? mix(vec3(0.55, 0.72, 1.0) * 0.9, RED * 1.5, red) : kind > 1.5 ? K30 * 0.6 : vec3(0.55, 0.72, 1.0) * 0.9) * max(lit, 0.25);
+  }
+  if (kind > 0.5 && kind < 1.5) {          // dark floor: an exit sign, a stand-by monitor
+    c = vec3(0.004, 0.005, 0.007);
+    if (ty >= tz && h.y > 2.35 && h.y < 2.55 && abs(fract(h.x / 9.0) - 0.5) < 0.02) c = vec3(0.004, 0.05, 0.016);
+  }
+  return c;
+}
+void main() {
+  float kind = vState.x, lit = vState.y, seed = vState.z, red = vState.w;
+  vec2 p = vec2((vUv.x - 0.5) * 1.44, vUv.y * 3.0);
+  vec3 d = normalize(vView);
+  vec3 col;
+  if (kind > 2.5 && kind < 3.5) {
+    // Floor 22: the same open plan as every other floor, every screen on it red, the room washed by them.
+    col = room(p, d, 3.0, 1.0, seed, red);
+    for (int i = 0; i < 3; i++) {
+      float w = uWalk[i];
+      float g = exp(-(pow(vS - w, 2.0) / (2.0 * 0.05)) - pow(p.y - 1.0, 2.0) / (2.0 * 0.22));
+      col *= 1.0 - 0.6 * g;
+    }
+  } else if (kind > 3.5) {
+    // His corner office: venetian blinds half open over a warm room with a desk lamp.
+    vec3 r = room(p, d, 2.0, 0.85, seed, 0.0);
+    float slat = step(0.5, fract(p.y / 0.065));
+    col = mix(r, K30 * 0.55, slat * 0.65);
+  } else {
+    col = room(p, d, kind, lit, seed, 0.0);
+  }
+  // Glass: grey tint and a Fresnel reflection of the night sky.
+  float c = clamp(-d.z, 0.0, 1.0);
+  float F = 0.04 + 0.96 * pow(1.0 - c, 5.0);
+  vec3 rr = reflect(d, vec3(0.0, 0.0, 1.0));
+  vec3 sky = mix(vec3(0.030, 0.032, 0.042), vec3(0.008, 0.009, 0.013), clamp(rr.y * 3.0, 0.0, 1.0));
+  col = col * vec3(0.60, 0.66, 0.70) * (1.0 - F) + sky * F;
+  float f = 1.0 - exp(-uFogD * uFogD * vDist * vDist);
+  gl_FragColor = vec4(mix(col, uFog, f), 1.0);
+}`;
+
+function buildTower(small) {
   const r = seeded(2218);
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x141922);
-  scene.fog = new THREE.FogExp2(0x141922, 0.006);
-  scene.environment = env; scene.environmentIntensity = 0.12;
-  scene.add(new THREE.HemisphereLight(0x5a6478, 0x0a0a0c, 0.5));
-  const ext = new THREE.Group(), tower = new THREE.Group(), int = new THREE.Group();
-  scene.add(ext, tower, int);
+  const fogCol = new THREE.Color(0x141922);
+  scene.fog = new THREE.FogExp2(0x141922, 0.0011);
+  // Sky: moonless, lit from below by the city (skyglow #B8B4C8, very dim).
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(4000, 32, 16), new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: 'varying vec3 vD; void main(){ float h = clamp(vD.y, -0.2, 1.0); vec3 glow = vec3(0.026,0.021,0.022); vec3 top = vec3(0.0025,0.003,0.005); gl_FragColor = vec4(mix(glow, top, smoothstep(-0.03, 0.22, h)), 1.0); }',
+  }));
+  sky.renderOrder = -1; scene.add(sky);
+  scene.add(new THREE.HemisphereLight(0x3a4254, 0x07080a, 0.6));
+  const glow = new THREE.DirectionalLight(0xb8b4c8, 0.25); glow.position.set(-1, 0.4, 1); scene.add(glow);
 
-  // ---------- The tower ----------
-  // The shell has a gap at floor 22 so the real floor shows through its glass.
-  const shellM = new THREE.MeshStandardMaterial({ color: 0x0c1016, metalness: 0.85, roughness: 0.22 });
-  const lowH = Y22 + 0.6, highB = Y22 + 3.4, highH = 41 * FLOOR - highB;
-  const shell = new THREE.Group(); tower.add(shell);
-  const sLow = new THREE.Mesh(new THREE.BoxGeometry(30, lowH, 20), shellM); sLow.position.y = lowH / 2; shell.add(sLow);
-  const sHigh = new THREE.Mesh(new THREE.BoxGeometry(30, highH, 20), shellM); sHigh.position.y = highB + highH / 2; shell.add(sHigh);
-  // Window interiors seen from outside: troffer band, desks, blinds; 4 variants.
-  const winTex = canvasTex(512, 1024, (g) => {
-    for (let c = 0; c < 4; c++) {
-      const ox = (c % 2) * 256, oy = (c >> 1) * 512;
-      const gr = g.createLinearGradient(0, oy, 0, oy + 512); gr.addColorStop(0, '#fff'); gr.addColorStop(0.18, '#d8d8d8'); gr.addColorStop(1, '#6a6a6a');
-      g.fillStyle = gr; g.fillRect(ox, oy, 256, 512);
-      g.fillStyle = '#fff'; for (let x = 10; x < 250; x += 64) g.fillRect(ox + x, oy + 18, 40, 10);
-      g.fillStyle = 'rgba(20,20,24,.55)'; for (let x = 0; x < 256; x += 52 + c * 6) g.fillRect(ox + x, oy + 330, 40, 26);
-      g.fillStyle = 'rgba(20,20,24,.35)'; g.fillRect(ox, oy + 356, 256, 156);
-      if (c === 3) { g.fillStyle = 'rgba(40,40,44,.8)'; for (let y = 0; y < 220; y += 10) g.fillRect(ox, oy + y, 256, 6); }
-      g.fillStyle = '#05070a'; g.fillRect(ox, oy, 6, 512); g.fillRect(ox + 250, oy, 6, 512);
+  // Panes: two visible faces (front +z, west -x), 24 bays x 40 floors each.
+  const panes = [];
+  for (const face of ['front', 'west']) {
+    for (let f = 1; f <= 40; f++) {
+      const y0 = (f - 1) * FLOOR + 0.1;
+      // Lights come on in runs of bays, not at random: a team, a meeting room, an empty wing.
+      let run = 0, kind = 1, lit = 0;
+      for (let k = 0; k < BAYS; k++) {
+        if (run <= 0) {
+          run = 2 + ((r() * 6) | 0);
+          const q = r();
+          kind = q < 0.42 ? 0 : q < 0.5 ? 2 : 1;
+          lit = kind === 1 ? 0 : 0.6 + r() * 0.4;
+        }
+        run--;
+        let kk = kind, ll = lit;
+        if (f === LEVEL) { kk = k === 0 ? 4 : 3; ll = 1; }
+        if (f === 40) { kk = 2; ll = 0.9; }
+        const s = face === 'front' ? -HALF + BAY * (k + 0.5) : HALF - BAY * (k + 0.5);
+        const pos = face === 'front' ? V(s, y0, HALF + 0.02) : V(-HALF - 0.02, y0, s);
+        panes.push({ face, f, k, kind: kk, lit: ll, seed: r(), s: face === 'front' ? s : -s - 40, pos });
+      }
     }
-  });
-  const bays = [];
-  for (let f = 1; f <= 40; f++) {
-    const roll = r(), state = f === 40 ? 'warm' : f === LEVEL ? 'lit' : roll < 0.45 ? 'lit' : roll < 0.55 ? 'warm' : 'dark';
-    for (let k = 0; k < 20; k++) bays.push({ f, x: -14.25 + k * 1.5, z: FRONT + 0.02, ry: 0, state, k });
-    for (let k = 0; k < 13; k++) bays.push({ f, x: LEFT - 0.02, z: 9 - k * 1.5, ry: -Math.PI / 2, state, k: -1 });
   }
-  const winGeo = new THREE.PlaneGeometry(1.4, 2.7);
-  const cells = new Float32Array(bays.length * 2);
-  const wins = new THREE.InstancedMesh(winGeo, atlasMat(winTex, { fog: true }), bays.length);
-  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1), P = new THREE.Vector3(), C = new THREE.Color();
-  const base = [];
-  bays.forEach((b, i) => {
-    P.set(b.x, b.f * FLOOR + 1.95, b.z); Q.setFromAxisAngle(V(0, 1, 0), b.ry); M.compose(P, Q, S); wins.setMatrixAt(i, M);
-    const cell = (r() * 4) | 0; cells[i * 2] = (cell % 2) * 0.5; cells[i * 2 + 1] = (cell >> 1) * 0.5;
-    const off = r() < 0.12;
-    if (b.state === 'lit' && !off) C.copy(K4000).multiplyScalar(0.75 + r() * 0.25);
-    else if (b.state === 'warm' && !off) C.copy(K3000).multiplyScalar(0.6 + r() * 0.3);
-    else C.setRGB(0.035, 0.045, 0.06);
-    if (b.f === LEVEL && b.k === 19) C.copy(K3000); // his desk lamp, the corner bay
-    base.push(C.clone()); wins.setColorAt(i, C);
+  const n = panes.length;
+  const g = new THREE.PlaneGeometry(1.44, PANE_H); g.translate(0, PANE_H / 2, 0);
+  const state = new Float32Array(n * 4), sArr = new Float32Array(n);
+  const uniforms = { uWalk: { value: new THREE.Vector4(-999, -999, -999, -999) }, uFog: { value: new THREE.Vector3(fogCol.r, fogCol.g, fogCol.b) }, uFogD: { value: 0.0011 }, uTime: { value: 0 } };
+  const mat = new THREE.ShaderMaterial({ uniforms, vertexShader: paneVS, fragmentShader: paneFS });
+  const im = new THREE.InstancedMesh(g, mat, n);
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S1 = new THREE.Vector3(1, 1, 1);
+  panes.forEach((p, i) => {
+    Q.setFromAxisAngle(V(0, 1, 0), p.face === 'front' ? 0 : -Math.PI / 2);
+    M.compose(p.pos, Q, S1); im.setMatrixAt(i, M);
+    state.set([p.kind, p.lit, p.seed, 0], i * 4); sArr[i] = p.s;
   });
-  winGeo.setAttribute('aCell', new THREE.InstancedBufferAttribute(cells, 2));
-  wins.frustumCulled = false; tower.add(wins);
-  const f22 = bays.map((b, i) => (b.f === LEVEL && b.k >= 0 && b.k !== 19 ? i : -1)).filter((i) => i >= 0);
-  // Spandrel lines between floors.
-  const band = new THREE.InstancedMesh(new THREE.BoxGeometry(30.2, 0.5, 20.2), new THREE.MeshStandardMaterial({ color: 0x1a1e25, metalness: 0.6, roughness: 0.4 }), 41);
-  for (let f = 0; f < 41; f++) { M.makeTranslation(0, f * FLOOR + 0.3, 0); band.setMatrixAt(f, M); }
-  tower.add(band);
+  const stateAttr = new THREE.InstancedBufferAttribute(state, 4); stateAttr.setUsage(THREE.DynamicDrawUsage);
+  g.setAttribute('aState', stateAttr); g.setAttribute('aS', new THREE.InstancedBufferAttribute(sArr, 1));
+  im.frustumCulled = false; scene.add(im);
+  const red22 = panes.map((p, i) => (p.f === LEVEL && p.kind === 3 ? { i, at: 2.4 + (p.face === 'front' ? (BAYS - 1 - p.k) : BAYS - 1 + p.k) * 0.06 } : null)).filter(Boolean);
 
-  // Silhouettes against lit windows: torso and head, 4 poses.
-  const poseTex = canvasTex(256, 256, (g) => {
-    g.fillStyle = '#000';
-    const fig = (ox, oy, lean, arm) => {
-      g.beginPath(); g.arc(ox + 64 + lean, oy + 24, 15, 0, 7); g.fill();
-      g.beginPath(); g.moveTo(ox + 36, oy + 128); g.quadraticCurveTo(ox + 34 + lean, oy + 46, ox + 64 + lean, oy + 44); g.quadraticCurveTo(ox + 94 + lean, oy + 46, ox + 92, oy + 128); g.fill();
-      if (arm === 'phone') g.fillRect(ox + 74 + lean, oy + 18, 10, 30);
-      if (arm === 'box') g.fillRect(ox + 34, oy + 66, 62, 30);
-      if (arm === 'point') { g.save(); g.translate(ox + 88, oy + 58); g.rotate(-0.5); g.fillRect(0, 0, 44, 9); g.restore(); }
-    };
-    fig(0, 0, 0, ''); fig(128, 0, 4, 'phone'); fig(0, 128, -6, 'box'); fig(128, 128, 2, 'point');
-  });
-  const people = [];
-  const nSil = small ? 60 : 120;
-  const silGeo = new THREE.PlaneGeometry(0.75, 0.75), silCells = new Float32Array(nSil * 2);
-  const sil = new THREE.InstancedMesh(silGeo, atlasMat(poseTex, { color: 0x0a0c10, alphaTest: 0.5, fog: true }), nSil);
-  const litFloors = [...new Set(bays.filter((b) => b.state !== 'dark' && b.ry === 0).map((b) => b.f))];
-  for (let i = 0; i < nSil; i++) {
-    const f = i < 10 ? LEVEL : litFloors[(r() * litFloors.length) | 0], c = (r() * 4) | 0;
-    silCells[i * 2] = (c % 2) * 0.5; silCells[i * 2 + 1] = (c >> 1) * 0.5;
-    people.push({ f, x: -13 + r() * 26, v: (r() < 0.5 ? -1 : 1) * (r() < 0.3 ? 0 : 0.6 + r() * 1.3), s: 0.85 + r() * 0.2 });
+  // Mullions (50 mm fins) and spandrel bands, one merged mesh; a dark core closes the other faces.
+  const parts = [];
+  const box = (w, h, d, x, y, z) => { const b = new THREE.BoxGeometry(w, h, d); b.translate(x, y, z); parts.push(b); };
+  for (let k = 0; k <= BAYS; k++) {
+    const s = -HALF + k * BAY;
+    box(0.06, 160, 0.3, s, 80, HALF + 0.1);
+    box(0.3, 160, 0.06, -HALF - 0.1, 80, -s);
   }
-  silGeo.setAttribute('aCell', new THREE.InstancedBufferAttribute(silCells, 2));
-  sil.frustumCulled = false; tower.add(sil);
+  for (let f = 0; f <= 40; f++) {
+    const y = f * FLOOR + 0.1 + PANE_H + 0.5 - (f === 40 ? 0 : 0);
+    box(36.4, 1.0, 0.24, 0, f * FLOOR - 0.4 + 0.0, HALF + 0.08);
+    box(0.24, 1.0, 36.4, -HALF - 0.08, f * FLOOR - 0.4, 0);
+    void y;
+  }
+  box(35.6, 160, 35.6, 0, 80, 0);                       // core
+  box(36.6, 2.4, 36.6, 0, 161.2, 0);                     // parapet
+  box(12, 6, 10, 4, 165, -4);                            // plant room
+  box(0.27, 18, 0.27, -6, 171, 6);                       // mast
+  const frame = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ color: 0x0d1015, metalness: 0.8, roughness: 0.35, envMapIntensity: 0.25 }));
+  scene.add(frame);
+  // Obstruction light on the mast, 30 flashes a minute.
+  const mastLight = new THREE.Mesh(new THREE.SphereGeometry(0.35, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff2a1f).multiplyScalar(6) }));
+  mastLight.position.set(-6, 180.3, 6); scene.add(mastLight);
 
-  // ---------- The street (EXT-1) ----------
-  const asphaltTex = canvasTex(512, 512, (g, w, h) => { g.fillStyle = '#16171a'; g.fillRect(0, 0, w, h); speckle(g, w, h, 30000, ['#0f1012', '#1d1e22', '#26272b'], 2, r); }, { repeat: [40, 12] });
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 120), new THREE.MeshStandardMaterial({ map: asphaltTex, color: 0x9aa0aa, roughness: 0.12, metalness: 0.55 }));
-  ground.rotation.x = -Math.PI / 2; ground.position.set(0, 0, 60); ground.receiveShadow = !small; ext.add(ground);
-  const curb = new THREE.MeshStandardMaterial({ color: 0x3a3b3e, roughness: 0.8 });
-  for (const z of [26, 50]) { const c = new THREE.Mesh(new THREE.BoxGeometry(400, 0.15, 0.3), curb); c.position.set(0, 0.075, z); ext.add(c); }
-  // Lane markings and light streaks on the wet road.
-  const lanes = new THREE.InstancedMesh(new THREE.PlaneGeometry(3, 0.15), new THREE.MeshBasicMaterial({ color: 0x8a8a80, fog: true }), 30);
-  for (let i = 0; i < 30; i++) { M.makeRotationX(-Math.PI / 2).setPosition(-150 + i * 10, 0.01, 38); lanes.setMatrixAt(i, M); }
-  ext.add(lanes);
-  const streakMat = new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, fog: true });
-  const lamps = [-40, -10, 20, 50];
-  for (const x of lamps) {
-    place(ext, 'street_lamp_01', [x, 0, 27], 0, 2);
-    const pl = new THREE.PointLight(0xffa040, small ? 25 : 40, 22, 1.6); pl.position.set(x, 7.4, 27); ext.add(pl);
-    const st = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 18), streakMat); st.rotation.x = -Math.PI / 2; st.position.set(x, 0.02, 36); ext.add(st);
-  }
-  // Cars: body, cabin, head and tail lights, a reflected streak under each.
-  const carBody = new THREE.MeshStandardMaterial({ color: 0x1b1e24, metalness: 0.7, roughness: 0.3 });
-  const head = new THREE.MeshBasicMaterial({ color: 0xfff2dc, toneMapped: false }), tail = new THREE.MeshBasicMaterial({ color: 0xff2a1f, toneMapped: false });
-  const cars = [[-60, 36.5, 11], [20, 40, -9], [-110, 36.5, 13]].map(([x, z, v]) => {
-    const g = new THREE.Group(); const d = Math.sign(v);
-    const b = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.8, 1.8), carBody); b.position.y = 0.6; g.add(b);
-    const cab = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.6, 1.6), carBody); cab.position.set(-0.2 * d, 1.25, 0); g.add(cab);
-    for (const s of [-0.65, 0.65]) {
-      const h = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.14), head); h.position.set(2.21 * d, 0.65, s); h.rotation.y = d * Math.PI / 2; g.add(h);
-      const tl = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.12), tail); tl.position.set(-2.21 * d, 0.75, s); tl.rotation.y = -d * Math.PI / 2; g.add(tl);
-    }
-    const sh = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.4), new THREE.MeshBasicMaterial({ color: 0xfff2dc, transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending })); sh.rotation.x = -Math.PI / 2; sh.position.set(6 * d, 0.02, 0); g.add(sh);
-    g.position.set(x, 0, z); ext.add(g); return { g, v };
-  });
-  const drops = rain(scene, { count: small ? 600 : 1500, box: [70, 45, 50], center: V(-12, 0, 70), speed: 16, opacity: 0.3 });
-  skyline(scene, { center: V(0, 0, 0), radius: [70, 260], count: small ? 40 : 70, baseY: 0, small, arc: [Math.PI * 1.05, Math.PI * 1.95] });
-  // A flanking block on each side of the street, so the tower stands in a city, not a field.
-  const side = new THREE.MeshStandardMaterial({ color: 0x0d1015, metalness: 0.5, roughness: 0.5 });
-  for (const [x, h] of [[-48, 70], [44, 95], [80, 60]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(26, h, 22), side); b.position.set(x, h / 2, -2); scene.add(b); }
+  // The city: neighbours everywhere except between the lens and the tower; the river and road lights below.
+  const city = skyline(scene, { center: V(0, 0, 0), radius: [90, 620], count: small ? 34 : 60, baseY: 0, small, arc: [2.64, 7.9] });
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), new THREE.MeshStandardMaterial({ color: 0x07080a, roughness: 0.9 }));
+  ground.rotation.x = -Math.PI / 2; scene.add(ground);
+  const river = new THREE.Mesh(new THREE.PlaneGeometry(3000, 220), new THREE.MeshStandardMaterial({ color: 0x05070a, roughness: 0.15, metalness: 0.6, envMapIntensity: 0.3 }));
+  river.rotation.x = -Math.PI / 2; river.position.set(0, 0.05, 260); scene.add(river);
+  const lampsTex = canvasTex(1024, 8, (c, w, h) => { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); for (let x = 4; x < w; x += 16) { c.fillStyle = '#ffb46b'; c.fillRect(x, 2, 3, 4); } }, { repeat: [12, 1] });
+  const roads = new THREE.Mesh(mergeGeometries([0, 1].map((i) => { const b = new THREE.PlaneGeometry(3000, 1.2); b.rotateX(-Math.PI / 2); b.translate(0, 0.3, 40 + i * 104); return b; })), new THREE.MeshBasicMaterial({ map: lampsTex, color: new THREE.Color(2, 2, 2), fog: true }));
+  scene.add(roads);
 
-  // ---------- Floor 22, the security floor (EXT-2 and INT-1) ----------
-  int.position.y = Y22;
-  const carpet = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#2b2d31'; g.fillRect(0, 0, w, h); speckle(g, w, h, 9000, ['#26282c', '#313338', '#2e3034'], 2, r); g.strokeStyle = 'rgba(0,0,0,.25)'; g.strokeRect(0, 0, w, h); }, { repeat: [29, 19] });
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(29.6, 19.6), new THREE.MeshStandardMaterial({ map: carpet, roughness: 0.95 }));
-  floor.rotation.x = -Math.PI / 2; floor.position.y = 0.6; floor.receiveShadow = !small; int.add(floor);
-  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(29.6, 19.6), new THREE.MeshBasicMaterial({ color: 0x2a2b2e }));
-  ceil.rotation.x = Math.PI / 2; ceil.position.y = 3.4; int.add(ceil);
-  const wallM = new THREE.MeshStandardMaterial({ color: 0x4a4b4f, roughness: 0.85 });
-  const back = new THREE.Mesh(new THREE.PlaneGeometry(29.6, 2.8), wallM); back.position.set(0, 2, -9.6); int.add(back);
-  for (const x of [-14.8, 14.8]) { const sw = new THREE.Mesh(new THREE.PlaneGeometry(19.6, 2.8), wallM); sw.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2; sw.position.set(x, 2, 0); int.add(sw); }
-  const troff = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.6, 1.2), new THREE.MeshBasicMaterial({ color: 0x8c8478 }), 40);
-  for (let i = 0; i < 40; i++) { M.makeRotationX(Math.PI / 2).setPosition(-12 + (i % 8) * 3.4, 3.39, -7.5 + Math.floor(i / 8) * 3.6); troff.setMatrixAt(i, M); }
-  int.add(troff);
-  // Room lights: off for the outside shot (they bloom through the glass), on for the walk.
-  const roomLights = (small ? [[-4, 0], [5, -2.5]] : [[-7, 1], [4, 1], [-2, -2.5], [6, -2.5]]).map(([x, z]) => { const l = new THREE.PointLight(0xffd9b0, 0, 14, 1.6); l.position.set(x, 2.7, z); int.add(l); return l; });
-  // Desks: 4 rows of 6, monitors 3 per desk; rows alternate the way they face.
-  const deskM = new THREE.MeshStandardMaterial({ color: 0xb9b4aa, roughness: 0.6 });
-  const rows = [5, 2, -1, -4], cols = [-11, -7.4, -3.8, -0.2, 3.4, 7];
-  const nDesk = rows.length * cols.length;
-  const desks = new THREE.InstancedMesh(new THREE.BoxGeometry(1.6, 0.04, 0.8), deskM, nDesk);
-  const panels = new THREE.InstancedMesh(new THREE.BoxGeometry(1.6, 0.7, 0.04), new THREE.MeshStandardMaterial({ color: 0x555a60, roughness: 0.8 }), nDesk);
-  const dash = canvasTex(256, 160, (g, w, h) => {
-    g.fillStyle = '#e8edf2'; g.fillRect(0, 0, w, h); g.fillStyle = '#c9d2dc'; g.fillRect(0, 0, w, 18);
-    g.strokeStyle = '#7a8796'; g.lineWidth = 2; g.beginPath(); for (let x = 0; x < w; x += 8) g.lineTo(x, 70 - Math.sin(x * 0.07) * 18 - r() * 14); g.stroke();
-    g.fillStyle = '#9aa6b4'; for (let y = 96; y < 146; y += 10) g.fillRect(10, y, 150 + r() * 80, 5);
-    g.fillStyle = '#3a4250'; g.font = `700 11px ${MONO}`; g.fillText('SIMULATED', w - 78, h - 6);
-  });
-  const nMon = nDesk * 3;
-  const mons = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.56, 0.33), new THREE.MeshBasicMaterial({ map: dash, toneMapped: false }), nMon);
-  const monBacks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.58, 0.35, 0.03), new THREE.MeshStandardMaterial({ color: 0x111214, roughness: 0.5 }), nMon);
-  const chairs = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.6, 0.5), new THREE.MeshStandardMaterial({ color: 0x18191c, roughness: 0.7 }), nDesk);
-  const monInfo = [];
-  let di = 0, mi = 0;
-  for (const [ri, z] of rows.entries()) for (const x of cols) {
-    const face = ri % 2 === 0 ? -1 : 1;
-    M.makeTranslation(x, 1.34, z); desks.setMatrixAt(di, M);
-    M.makeTranslation(x, 0.99, z - 0.38 * face); panels.setMatrixAt(di, M);
-    M.makeTranslation(x + (r() - 0.5) * 0.3, 0.9, z + 0.75 * face); chairs.setMatrixAt(di, M);
-    for (let k = -1; k <= 1; k++) {
-      Q.setFromAxisAngle(V(0, 1, 0), (face === 1 ? 0 : Math.PI) - k * 0.25 * face);
-      P.set(x + k * 0.55, 1.62, z - 0.25 * face); M.compose(P, Q, S); mons.setMatrixAt(mi, M);
-      P.z -= 0.02 * face; M.compose(P, Q, S); monBacks.setMatrixAt(mi, M);
-      monInfo.push({ x: x + k * 0.55, z, t: 2.4 + Math.hypot(x - 4, z + 9) * 0.12 + r() * 0.5 }); mi++;
-    }
-    di++;
-  }
-  for (let i = 0; i < nMon; i++) mons.setColorAt(i, C.setRGB(0.75, 0.82, 0.95));
-  int.add(desks, panels, mons, monBacks, chairs);
-  // The video wall, 3 x 4 panels of 55 in, on the back wall.
-  const wallTex = canvasTex(256, 144, (g, w, h) => {
-    g.fillStyle = '#d9dfe6'; g.fillRect(0, 0, w, h); g.fillStyle = '#9aa6b4';
-    for (let i = 0; i < 40; i++) g.fillRect(r() * w, 20 + r() * (h - 30), 4 + r() * 20, 3);
-    g.fillStyle = '#4a5260'; g.font = `600 10px ${SANS}`; g.fillText('SOC · SIMULATED', 8, 13);
-  });
-  const vw = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.2, 0.68), new THREE.MeshBasicMaterial({ map: wallTex, toneMapped: false }), 12);
-  const vwT = [];
-  for (let i = 0; i < 12; i++) { const c = i % 4, rr = Math.floor(i / 4); M.makeTranslation(2.15 + c * 1.24, 2.65 - rr * 0.72, -9.55); vw.setMatrixAt(i, M); vw.setColorAt(i, C.setRGB(0.8, 0.85, 0.95)); vwT.push(2.6 + [5, 1, 9, 3, 7, 0, 11, 4, 2, 10, 6, 8][i] * 0.11); }
-  int.add(vw);
-  const wallRed = new THREE.PointLight(0xff2a1f, 0, 11, 1.5); wallRed.position.set(4, 2.2, -8.6); int.add(wallRed);
-  let redSpot = null;
-  if (!small) {
-    redSpot = new THREE.SpotLight(0xff2a1f, 0, 26, 0.7, 0.6, 1.2); redSpot.position.set(4, 2.6, -9); redSpot.target.position.set(-4, 0.6, -2.5);
-    redSpot.castShadow = true; redSpot.shadow.mapSize.set(512, 512); int.add(redSpot, redSpot.target);
-  }
-  // Front glass, mullions, and the corner office with its frosted band and a warm lamp.
-  const glass = new THREE.MeshBasicMaterial({ color: 0x8899aa, transparent: true, opacity: 0.06, depthWrite: false });
-  const front = new THREE.Mesh(new THREE.PlaneGeometry(29.6, 2.8), glass); front.position.set(0, 2, FRONT - 0.1); int.add(front);
-  const mull = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 2.8, 0.1), new THREE.MeshStandardMaterial({ color: 0x0c0d10, metalness: 0.6, roughness: 0.4 }), 21);
-  for (let i = 0; i < 21; i++) { M.makeTranslation(-15 + i * 1.5, 2, FRONT - 0.08); mull.setMatrixAt(i, M); }
-  int.add(mull);
-  const officeGlass = new THREE.MeshBasicMaterial({ color: 0x9aa8b4, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide });
-  const frost = new THREE.MeshStandardMaterial({ color: 0xe8ecef, roughness: 0.9, transparent: true, opacity: 0.75, side: THREE.DoubleSide });
-  const gw1 = new THREE.Mesh(new THREE.PlaneGeometry(8.6, 2.8), officeGlass); gw1.rotation.y = Math.PI / 2; gw1.position.set(9.4, 2, -5.3); int.add(gw1);
-  const gw2 = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 2.8), officeGlass); gw2.position.set(12.1, 2, -1); int.add(gw2);
-  const fb1 = new THREE.Mesh(new THREE.PlaneGeometry(8.6, 0.5), frost); fb1.rotation.y = Math.PI / 2; fb1.position.set(9.41, 1.85, -5.3); int.add(fb1);
-  const fb2 = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 0.5), frost); fb2.position.set(12.1, 1.85, -0.99); int.add(fb2);
-  const lampG = new THREE.PointLight(0xffb46b, 5, 6, 1.6); lampG.position.set(13, 1.6, -7); int.add(lampG);
-  const oDesk = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.05, 0.8), new THREE.MeshStandardMaterial({ color: 0x6b3f22, roughness: 0.6 })); oDesk.position.set(12.5, 1.34, -7.4); int.add(oDesk);
+  const cam = new THREE.PerspectiveCamera(15, 16 / 9, 2, 6000);
+  cam.position.copy(CAM);
+  return { scene, cam, im, stateAttr, panes, red22, uniforms, mastLight, city };
+}
 
-  // People: capsule body and head, dark clothes. They stand up together and converge on the wall.
-  const nP = small ? 9 : 16;
-  // A figure: torso, two legs, two arms (one merged geometry), plus a head; clothes and skin vary per instance.
-  const part = (r0, len, x, y, rz = 0) => { const g = new THREE.CapsuleGeometry(r0, len, 3, 8); g.rotateZ(rz); g.translate(x, y, 0); return g; };
-  const figGeo = mergeGeometries([part(0.17, 0.42, 0, 0.3), part(0.072, 0.66, -0.095, -0.36), part(0.072, 0.66, 0.095, -0.36), part(0.05, 0.5, -0.24, 0.27, -0.12), part(0.05, 0.5, 0.24, 0.27, 0.12)]);
-  const bodies = new THREE.InstancedMesh(figGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 }), nP + 1);
-  const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.105, 12, 10), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 }), nP + 1);
-  const cloth = [0x1d2230, 0x2b2b2e, 0x3b4a5c, 0xd8d4cc, 0x4a3b33, 0x1a1a1c, 0x5c6670], skin = [0x8d5a3b, 0xc68e6a, 0x5a3a28, 0xe0b49a, 0xa8714f];
-  for (let i = 0; i <= nP; i++) { bodies.setColorAt(i, C.setHex(cloth[(r() * cloth.length) | 0])); heads.setColorAt(i, C.setHex(skin[(r() * skin.length) | 0])); }
-  bodies.castShadow = heads.castShadow = !small; int.add(bodies, heads);
-  bodies.frustumCulled = heads.frustumCulled = false;
-  const crowd = [];
-  for (let i = 0; i < nP; i++) {
-    const dsk = (r() * nDesk) | 0, ri = Math.floor(dsk / cols.length), face = ri % 2 === 0 ? -1 : 1;
-    const sx = cols[dsk % cols.length] + (r() - 0.5) * 0.4, sz = rows[ri] + 0.75 * face;
-    const goes = r() < 0.65;
-    crowd.push({ sx, sz, tx: goes ? 1.5 + r() * 5 : sx + (r() - 0.5), tz: goes ? -7.6 + r() * 2.2 : sz + 0.3 * face, up: 2.6 + r() * 1.1, v: 1.3 + r() * 0.6 });
+// ---------- The TV room ----------
+function buildTv(small, env) {
+  RectAreaLightUniformsLib.init();
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x020203);
+  scene.environment = env; scene.environmentIntensity = 0.05;
+  const r = seeded(24);
+  const plaster = canvasTex(512, 512, (c, w, h) => { c.fillStyle = '#5e5a55'; c.fillRect(0, 0, w, h); for (let i = 0; i < 26000; i++) { c.fillStyle = `rgba(${r() < 0.5 ? '0,0,0' : '255,255,255'},${r() * 0.05})`; c.fillRect(r() * w, r() * h, 2, 2); } }, { repeat: [4, 2] });
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(8, 4), new THREE.MeshStandardMaterial({ map: plaster, roughness: 0.95 }));
+  wall.position.set(0, 2, -0.08); scene.add(wall);
+  const side = new THREE.Mesh(new THREE.PlaneGeometry(6, 4), wall.material); side.rotation.y = Math.PI / 2; side.position.set(-2.6, 2, 2.4); scene.add(side);
+  const floorT = canvasTex(512, 512, (c, w, h) => { for (let i = 0; i < 8; i++) { const b = 26 + r() * 10; c.fillStyle = `rgb(${b + 14},${b + 8},${b})`; c.fillRect(0, i * 64, w, 64); c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(0, i * 64, w, 2); } }, { repeat: [3, 3] });
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshStandardMaterial({ map: floorT, roughness: 0.55 }));
+  floor.rotation.x = -Math.PI / 2; floor.position.z = 3; scene.add(floor);
+  // Low walnut console under the set; its front edge is the soft foreground at the start.
+  const walnut = new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 0.45 });
+  const console1 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.6, 0.5), walnut); console1.position.set(0, 0.3, 0.2); scene.add(console1);
+  // The set: 65-inch panel, 8 mm gloss bezel; the picture is the tower render.
+  const bezel = new THREE.Mesh(new THREE.BoxGeometry(1.446, 0.816, 0.03), new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.12, metalness: 0.2 }));
+  bezel.position.set(0, 1.3, -0.04); scene.add(bezel);
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.43, 0.80), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  screen.position.set(0, 1.3, -0.024); scene.add(screen);
+  // Broadcast graphics: their own canvas layer, never baked into the feed.
+  const gfx = document.createElement('canvas'); gfx.width = 1280; gfx.height = 720;
+  const gtex = new THREE.CanvasTexture(gfx); gtex.colorSpace = THREE.SRGBColorSpace;
+  const pkg = new THREE.Mesh(new THREE.PlaneGeometry(1.43, 0.80), new THREE.MeshBasicMaterial({ map: gtex, transparent: true, color: new THREE.Color(0.85, 0.85, 0.85), depthWrite: false }));
+  pkg.position.set(0, 1.3, -0.023); scene.add(pkg);
+  // The picture is the only light in the room.
+  const area = new THREE.RectAreaLight(0x9fb0c8, 3.2, 1.43, 0.8); area.position.set(0, 1.3, -0.02); area.lookAt(0, 1.3, 5); scene.add(area);
+  scene.add(new THREE.HemisphereLight(0x223040, 0x000000, 0.04));
+  const cam = new THREE.PerspectiveCamera(27, 16 / 9, 0.05, 30);
+  return { scene, cam, screen, pkg, gfx, gtex, area };
+}
+
+// The ARLOW 24 package (fictional channel): bug, location tag, two-tier strap, roll-up captions.
+// Portrait screens see only the middle of the 16:9 picture once the camera closes in, so on a phone the same
+// package is laid out the way broadcasters build a vertical-safe version: everything inside the centre column.
+function wrap(g, text, max) {
+  const out = []; let line = '';
+  for (const w of text.split(' ')) { const tryL = line ? line + ' ' + w : w; if (g.measureText(tryL).width > max && line) { out.push(line); line = w; } else line = tryL; }
+  if (line) out.push(line); return out;
+}
+function drawPackagePortrait(g, t, aspect) {
+  const W = 1280, H = 720, cw = Math.max(260, W * aspect / (16 / 9)) - 24, x0 = (W - cw) / 2;
+  g.clearRect(0, 0, W, H);
+  const capOut = smooth((t - 4.8) / 0.2), strapOut = smooth((t - 5.0) / 0.3), bugOut = smooth((t - 5.1) / 0.3);
+  g.globalAlpha = 1 - bugOut;
+  g.fillStyle = '#ff4438'; g.fillRect(x0 + cw - 50, 40, 50, 24); g.fillStyle = '#fff'; g.font = `700 14px ${SANS}`; g.fillText('LIVE', x0 + cw - 41, 57);
+  g.font = `600 18px ${SANS}`; g.fillStyle = 'rgba(255,255,255,.9)'; const bw = g.measureText('ARLOW 24').width; g.fillText('ARLOW 24', x0 + cw - 58 - bw, 59);
+  const lines = CAPS.filter(([at]) => t >= at).map(([, s]) => s).slice(-1);
+  if (lines.length && capOut < 1) {
+    g.globalAlpha = 1 - capOut; g.font = `500 17px ${MONO}`;
+    const ls = wrap(g, lines[0], cw - 20);
+    g.fillStyle = 'rgba(0,0,0,.8)'; g.fillRect(x0, 82, cw, ls.length * 26 + 14);
+    g.fillStyle = '#fff'; ls.forEach((s, i) => g.fillText(s, x0 + 10, 106 + i * 26));
   }
-  // The colleague with the folders: along the aisle, then to the corner office door.
-  const path = [V(-6, 0, -2.5), V(4, 0, -2.5), V(9.2, 0, -2.5)];
-  const segLen = [path[0].distanceTo(path[1]), path[1].distanceTo(path[2])];
-  const carrierAt = (t, out) => {
-    let s = Math.max(0, t) * 1.9;
-    if (s < segLen[0]) return out.lerpVectors(path[0], path[1], s / segLen[0]);
-    s = Math.min(segLen[1], s - segLen[0]); return out.lerpVectors(path[1], path[2], s / segLen[1]);
+  g.globalAlpha = 1;
+  const in1 = smooth((t - 0.8) / 0.35), in2 = smooth((t - 0.92) / 0.35), y0 = 500 + strapOut * 240;
+  g.save(); g.beginPath(); g.rect(0, 0, W, 660); g.clip();
+  if (in1 > 0) {
+    g.font = `500 13px ${SANS}`; g.fillStyle = 'rgba(255,255,255,.88)'; g.fillText('LIVE · FINANCIAL DISTRICT · 21:47', x0, y0 - 10);
+    g.fillStyle = '#f4f4f2'; g.fillRect(x0, y0, cw * 0.62 * in1, 38);
+    g.save(); g.beginPath(); g.rect(x0, y0, cw * 0.62 * in1, 38); g.clip(); g.fillStyle = '#111'; g.font = `700 22px ${SANS}`; g.fillText('ZERO-WEEK', x0 + 12, y0 + 27); g.restore();
+  }
+  if (in2 > 0) {
+    g.font = `400 18px ${SANS}`; const ls = wrap(g, 'AI and quantum computing find flaws faster than fixes ship', cw - 24);
+    g.fillStyle = 'rgba(12,13,16,.92)'; g.fillRect(x0, y0 + 38, cw * in2, ls.length * 26 + 14);
+    g.save(); g.beginPath(); g.rect(x0, y0 + 38, cw * in2, ls.length * 26 + 14); g.clip(); g.fillStyle = '#fff'; ls.forEach((s, i) => g.fillText(s, x0 + 12, y0 + 63 + i * 26)); g.restore();
+  }
+  g.restore();
+}
+const CAPS = [[0.6, ">> THEY'RE CALLING IT A ZERO-WEEK."], [2.2, 'SEVEN DAYS OF UNPATCHED ATTACKS, NOT ONE.'], [3.6, '>> ONE TOWER DOWNTOWN IS ON RED ALERT.']];
+function drawPackage(g, t) {
+  const W = 1280, H = 720;
+  g.clearRect(0, 0, W, H);
+  const out = smooth((t - 4.8) / 0.6);
+  const capOut = smooth((t - 4.8) / 0.2), strapOut = smooth((t - 5.0) / 0.3), bugOut = smooth((t - 5.1) / 0.3);
+  void out;
+  // Bug, top right.
+  g.globalAlpha = 1 - bugOut;
+  g.font = `600 26px ${SANS}`; g.fillStyle = 'rgba(255,255,255,.9)';
+  const bw = g.measureText('ARLOW 24').width;
+  g.save(); g.translate(W - 64 - bw - 84, 54); g.fillText('ARLOW 24', 0, 26);
+  g.fillStyle = '#ff4438'; g.fillRect(bw + 14, 2, 66, 30); g.fillStyle = '#fff'; g.font = `700 18px ${SANS}`; g.fillText('LIVE', bw + 25, 24); g.restore();
+  // Strap, lower third: wipes in from the left at 0.8 s, slides down on the way out.
+  const in1 = smooth((t - 0.8) / 0.35), in2 = smooth((t - 0.92) / 0.35);
+  const y0 = 548 + strapOut * 200;
+  g.globalAlpha = 1;
+  g.save(); g.beginPath(); g.rect(0, 0, W, 640); g.clip();
+  if (in1 > 0) {
+    g.font = `500 17px ${SANS}`; g.fillStyle = 'rgba(255,255,255,.88)';
+    g.fillText('LIVE  ·  FINANCIAL DISTRICT  ·  21:47', 72, y0 - 14);
+    g.fillStyle = '#f4f4f2'; g.fillRect(64, y0, 300 * in1, 48);
+    g.fillStyle = '#111'; g.font = `700 28px ${SANS}`; g.save(); g.beginPath(); g.rect(64, y0, 300 * in1, 48); g.clip(); g.fillText('ZERO-WEEK', 82, y0 + 34); g.restore();
+  }
+  if (in2 > 0) {
+    g.fillStyle = 'rgba(12,13,16,.92)'; g.fillRect(64, y0 + 48, 1010 * in2, 46);
+    g.save(); g.beginPath(); g.rect(64, y0 + 48, 1010 * in2, 46); g.clip();
+    g.fillStyle = '#fff'; g.font = `400 25px ${SANS}`; g.fillText('AI and quantum computing find flaws faster than fixes ship', 82, y0 + 80); g.restore();
+  }
+  g.restore();
+  // Closed captions: roll-up, two lines, top left.
+  const lines = CAPS.filter(([at]) => t >= at).map(([, s]) => s).slice(-2);
+  if (lines.length && capOut < 1) {
+    g.globalAlpha = 1 - capOut;
+    g.font = `500 22px ${MONO}`;
+    const lw = Math.max(...lines.map((s) => g.measureText(s).width));
+    g.fillStyle = 'rgba(0,0,0,.8)'; g.fillRect(64, 60, lw + 28, lines.length * 34 + 16);
+    g.fillStyle = '#fff'; lines.forEach((s, i) => g.fillText(s, 78, 92 + i * 34));
+  }
+  g.globalAlpha = 1;
+}
+
+export function createOpening({ env, small, renderer }) {
+  const tower = buildTower(small);
+  tower.scene.environment = env; tower.scene.environmentIntensity = 0.3;
+  const tv = buildTv(small, env);
+  const bufH = () => Math.min(1440, Math.round(renderer.getDrawingBufferSize(new THREE.Vector2()).y));
+  const rt = new THREE.WebGLRenderTarget(Math.round(bufH() * 16 / 9), bufH(), { type: THREE.HalfFloatType, samples: small ? 0 : 4 });
+  tv.screen.material.map = rt.texture; tv.screen.material.needsUpdate = true;
+  const g = tv.gfx.getContext('2d');
+  const look = new THREE.Vector3(), tmp = new THREE.Vector3();
+
+  // Broadcast camera at time t; picture vfov in degrees, with the operator's follow and wind on the head.
+  function aimNews(t) {
+    const fov = pictureFov(t);
+    const z = (L0 - Math.log(fov)) / (L0 - L2), z1 = (L0 - L1) / (L0 - L2);
+    if (z <= z1) look.lerpVectors(T0, T1, smooth(z / z1)); else look.lerpVectors(T1, T2, (z - z1) / (1 - z1));
+    look.x -= 0.9 * smooth((t - 8.4) / 0.8);
+    const j = Math.tan((0.0012 * Math.PI) / 180) * CAM.distanceTo(look);
+    look.x += (Math.sin(t * 14.5) + Math.sin(t * 23.2)) * 0.5 * j; look.y += (Math.sin(t * 17.9) + Math.sin(t * 12.1)) * 0.5 * j;
+    tower.cam.position.copy(CAM); tower.cam.lookAt(look);
+    return fov;
+  }
+  // Floor 22 turns red bay by bay; one shadow walks along the blinds toward the corner.
+  function animateTower(t) {
+    for (const { i, at } of tower.red22) tower.stateAttr.array[i * 4 + 3] = smooth((t - at) / 0.3);
+    tower.stateAttr.needsUpdate = true;
+    const w = tower.uniforms.uWalk.value;
+    const corner2 = -HALF + BAY * 2.5;
+    w.x = t > 7.2 ? corner2 + 1.4 * (EXT_END - t) : -999;           // reaches the second bay at the cut
+    w.y = -HALF + BAY * 14 + Math.sin(t * 0.6) * 2.5;                // someone pacing further along
+    w.z = -HALF + BAY * 19.5 - Math.max(0, t - 5) * 0.4;
+    tower.mastLight.visible = (t % 2) < 0.25;
+    tower.city.update(t);
+  }
+  // TV room camera: a slider push from about half-width framing to the picture covering the frame.
+  function aimTv(t, aspect) {
+    const fov = fovFor(50, aspect), v = (fov * Math.PI) / 360, h = Math.atan(Math.tan(v) * aspect);
+    const dEnd = Math.min(0.40 / Math.tan(v), 0.715 / Math.tan(h)) * 0.995;
+    const dStart = Math.min(4.2, 0.715 / ((aspect < 1 ? 0.85 : 0.55) * Math.tan(h)));
+    const u = clamp01(t / TV_END), e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+    tv.cam.fov = fov; tv.cam.aspect = aspect; tv.cam.updateProjectionMatrix();
+    tv.cam.position.set(0, 1.3, -0.024 + dStart + (dEnd - dStart) * e);
+    tv.cam.lookAt(0, 1.3, -0.024);
+    return tv.cam.position.z + 0.024;
+  }
+  return {
+    tower, tv, rt, END: EXT_END,
+    // Phase 'tv': render the live feed into RT_T, then draw the room. Phase 'ext': the tower direct.
+    update(t, aspect) {
+      animateTower(t);
+      const fov = aimNews(t);
+      if (t < TV_END) {
+        tower.cam.fov = fov; tower.cam.aspect = 16 / 9; tower.cam.updateProjectionMatrix();
+        renderer.setRenderTarget(rt); renderer.render(tower.scene, tower.cam); renderer.setRenderTarget(null);
+        (aspect < 1 ? drawPackagePortrait : drawPackage)(g, t, aspect); tv.gtex.needsUpdate = true;
+        tv.area.intensity = 3.2 * (0.92 + 0.08 * Math.sin(t * 7.3) * Math.sin(t * 3.1));
+        const dist = aimTv(t, aspect);
+        return { phase: 'tv', scene: tv.scene, cam: tv.cam, focus: dist };
+      }
+      // The visible part of the 16:9 picture: full height when the window is narrower than 16:9.
+      const k = aspect > 16 / 9 ? (16 / 9) / aspect : 1;
+      tower.cam.fov = (2 * Math.atan(Math.tan((fov * Math.PI) / 360) * k) * 180) / Math.PI;
+      tower.cam.aspect = aspect; tower.cam.updateProjectionMatrix();
+      return { phase: 'ext', scene: tower.scene, cam: tower.cam, focus: CAM.distanceTo(tmp.copy(look)) };
+    },
+    resize() { const h = bufH(); rt.setSize(Math.round(h * 16 / 9), h); },
+    // Reduced motion: one still of the tower, floor 22 red.
+    still(aspect) { animateTower(4.5); const fov = aimNews(3.0); tower.cam.fov = fov; tower.cam.aspect = aspect; tower.cam.updateProjectionMatrix(); return { scene: tower.scene, cam: tower.cam }; },
+    dispose() { rt.dispose(); },
   };
-  const box = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.22, 0.32), new THREE.MeshStandardMaterial({ color: 0xc9a46a, roughness: 0.8 })); int.add(box);
-
-  // ---------- Cameras ----------
-  const ext1 = rig([{ t: 0, pos: [-24, 1.6, 95], look: [2, 40, 10], mm: 24 }, { t: 2.5, pos: [-24, 1.6, 95], look: [2, 46, 10], mm: 24 }], 'dolly');
-  const ext2 = rig([{ t: 2.5, pos: [3, Y22 + 1.7, 52], look: [0, Y22 + 1.6, -2.5], mm: 85 }, { t: 5.5, pos: [3, Y22 + 1.7, 52], look: [4.5, Y22 + 1.5, -2.5], mm: 135 }], 'dolly');
-  // A wet pane 0.5 m in front of the EXT-2 lens, and a plane for the body and frosted wipes.
-  const dropTex = canvasTex(512, 320, (g, w, h) => {
-    g.clearRect(0, 0, w, h);
-    for (let i = 0; i < 160; i++) { const x = r() * w, y = r() * h, s = 0.6 + r() * 2; g.fillStyle = `rgba(200,215,235,${0.06 + r() * 0.12})`; g.beginPath(); g.ellipse(x, y, s, s * 1.3, 0, 0, 7); g.fill(); }
-    g.strokeStyle = 'rgba(200,215,235,.05)'; for (let i = 0; i < 12; i++) { const x = r() * w; g.lineWidth = 1; g.beginPath(); g.moveTo(x, r() * h * 0.5); g.lineTo(x + (r() - 0.5) * 6, h); g.stroke(); }
-  });
-  const pane = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.56), new THREE.MeshBasicMaterial({ map: dropTex, transparent: true, depthWrite: false, fog: false }));
-  const wipe = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x06070a, transparent: true, opacity: 0.97, depthWrite: false, depthTest: false, fog: false }));
-  wipe.renderOrder = 999;
-  const camRig = new THREE.Object3D(); scene.add(camRig); camRig.add(pane, wipe);
-  pane.position.set(0, 0, -0.5); wipe.position.set(0, 0, -0.2);
-
-  const cp = new THREE.Vector3(), dir = new THREE.Vector3(), look = new THREE.Vector3(), tmp = new THREE.Vector3(), SH = new THREE.Vector3(1, 1, 0.8);
-  function update(t, dt, cam) {
-    const shot = t < 2.5 ? 1 : t < 5.5 ? 2 : 3;
-    ext.visible = shot === 1; drops.lines.visible = shot === 1;
-    tower.visible = shot < 3; int.visible = shot > 1;
-    pane.visible = shot === 2;
-    for (const l of roomLights) l.intensity = shot === 3 ? 9 : 0;
-    drops.update(dt);
-    // Floor 22 turns red bay by bay from 1.5 s (40 ms per bay), screens changing, not lights.
-    f22.forEach((i, n) => { const k = clamp01((t - 1.5 - n * 0.04) / 0.2); wins.setColorAt(i, C.copy(base[i]).lerp(RED, 0.35 * k + 0.25 * k)); });
-    for (const i of f22) { const b = bays[i]; M.makeTranslation(b.x, shot === 1 ? b.f * FLOOR + 1.95 : -999, b.z); wins.setMatrixAt(i, M); }
-    wins.instanceMatrix.needsUpdate = true; wins.instanceColor.needsUpdate = true;
-    people.forEach((p, i) => {
-      if (p.f === LEVEL) p.x += (t > 1.8 ? (-4 - p.x) * 0.8 : p.v * 0.3) * dt; else { p.x += p.v * dt; if (p.x > 13.5 || p.x < -13.5) p.v *= -1; }
-      const hidden = p.f === LEVEL && shot > 1;
-      P.set(p.x, hidden ? -999 : p.f * FLOOR + 0.98 + 0.375 * p.s, FRONT + 0.06); S.setScalar(p.s); M.compose(P, Q.identity(), S); sil.setMatrixAt(i, M);
-    });
-    S.set(1, 1, 1); sil.instanceMatrix.needsUpdate = true;
-    for (const c of cars) { c.g.position.x += c.v * dt; if (c.g.position.x > 120) c.g.position.x = -120; if (c.g.position.x < -120) c.g.position.x = 120; }
-    // Floor 22 inside: monitors and the wall go red, people stand and converge.
-    for (let i = 0; i < nMon; i++) { const k = clamp01((t - monInfo[i].t) / 0.15); mons.setColorAt(i, C.setRGB(0.75, 0.82, 0.95).lerp(RED, k)); }
-    mons.instanceColor.needsUpdate = true;
-    let reds = 0;
-    for (let i = 0; i < 12; i++) { const k = clamp01((t - vwT[i]) / 0.12); reds += k; vw.setColorAt(i, C.setRGB(0.8, 0.85, 0.95).lerp(RED, k)); }
-    vw.instanceColor.needsUpdate = true;
-    wallRed.intensity = (reds / 12) * (small ? 14 : 10) * (0.85 + 0.15 * Math.sin(t * 9));
-    if (redSpot) redSpot.intensity = (reds / 12) * 60;
-    crowd.forEach((c, i) => {
-      const k = clamp01((t - c.up) / 0.5), w = smooth(clamp01((t - c.up - 0.4) * c.v / Math.max(0.5, Math.hypot(c.tx - c.sx, c.tz - c.sz))));
-      P.set(lerp(c.sx, c.tx, w), 0.6 + 0.65 - (1 - k) * 0.35, lerp(c.sz, c.tz, w));
-      Q.setFromAxisAngle(V(0, 1, 0), Math.atan2(c.tx - c.sx, c.tz - c.sz)); tmp.set(P.x, P.y + 0.1, P.z); M.compose(tmp, Q, SH); bodies.setMatrixAt(i, M);
-      M.makeTranslation(P.x, P.y + 0.98, P.z); heads.setMatrixAt(i, M);
-    });
-    carrierAt(t, cp); dir.copy(carrierAt(t + 0.1, tmp)).sub(cp).normalize();
-    Q.setFromAxisAngle(V(0, 1, 0), Math.atan2(dir.x, dir.z)); tmp.set(cp.x, 1.35, cp.z); M.compose(tmp, Q, SH); bodies.setMatrixAt(nP, M); M.makeTranslation(cp.x, 2.23, cp.z); heads.setMatrixAt(nP, M);
-    box.position.set(cp.x + dir.x * 0.3, 1.55, cp.z + dir.z * 0.3); box.rotation.y = Math.atan2(dir.x, dir.z);
-    bodies.instanceMatrix.needsUpdate = true; heads.instanceMatrix.needsUpdate = true;
-
-    // Camera.
-    if (shot === 1) look.copy(ext1.apply(cam, t, cam.aspect));
-    else if (shot === 2) look.copy(ext2.apply(cam, t, cam.aspect));
-    else {
-      const back = 1.8 - clamp01((t - 6.6) / 0.9) * 0.5;
-      cam.position.set(cp.x - dir.x * back + Math.sin(t * 1.7) * 0.03, Y22 + 0.6 + 1.74 + Math.sin(t * 7.2) * 0.012, cp.z - dir.z * back + Math.sin(t * 2.3) * 0.02);
-      look.set(cp.x + dir.x * 4, Y22 + 0.6 + 1.2, cp.z + dir.z * 4 - 0.7);
-      cam.lookAt(look); cam.rotation.z += Math.sin(t * 0.9) * 0.008;
-      const f = (2 * Math.atan(12 / 35) * 180) / Math.PI; if (Math.abs(cam.fov - f) > 0.01) { cam.fov = cam.aspect < 1 ? Math.min(70, (2 * Math.atan(Math.tan((f * Math.PI) / 360) * 1.5 / cam.aspect) * 180) / Math.PI) : f; cam.updateProjectionMatrix(); }
-    }
-    camRig.position.copy(cam.position); camRig.quaternion.copy(cam.quaternion);
-    // Wipes, sized to the lens: a colleague's back across the frame at 5.35 s; the frosted door band at 7.3 s.
-    const vh = 2 * 0.2 * Math.tan((cam.fov * Math.PI) / 360), lw = vh * cam.aspect;
-    const ph = 2 * 0.5 * Math.tan((cam.fov * Math.PI) / 360); pane.scale.set(ph * cam.aspect * 1.2 / 0.9, ph * 1.2 / 0.56, 1);
-    const bw = clamp01((t - 5.25) / 0.5), fw = clamp01((t - 7.2) / 0.3);
-    if (bw > 0 && bw < 1) { wipe.visible = true; wipe.material.color.setHex(0x06070a); wipe.material.opacity = 0.97; wipe.scale.set(lw * 0.9, vh * 1.2, 1); wipe.position.set(lerp(-lw, lw, bw), 0, -0.2); }
-    else if (fw > 0) { const bh = vh * 0.55; wipe.visible = true; wipe.material.color.setHex(0xc9d0d6); wipe.material.opacity = 0.82; wipe.scale.set(lw * 1.1, bh, 1); wipe.position.set(0, lerp(-vh / 2 - bh / 2, 0, fw), -0.2); }
-    else wipe.visible = false;
-    return look;
-  }
-  return { scene, update, END: 7.5 };
 }

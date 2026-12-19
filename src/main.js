@@ -70,7 +70,7 @@ if (intro && !reduced && !seen && !location.hash) {
   body.classList.add('intro-active');
   scrollTo(0, 0);
   const opening = stage ? { play: (o) => stage.playOpening(o), cancel: () => stage.cancelOpening() } : null;
-  runIntro({ onDone: rollStage, opening });
+  runIntro({ onDone: rollStage, opening, warm: stage ? () => stage.warm() : null });
 } else {
   intro?.classList.add('gone');
   body.classList.remove('intro-active');
@@ -83,60 +83,61 @@ if (matchMedia('(pointer: coarse)').matches) {
   const hh = document.querySelector('.hud-hint'); if (hh) hh.textContent = 'Swipe or tap Back to step out';
 }
 
-// ---------- Step inside a case file, scroll to step out (film_script_v2 §3) ----------
-const warp = document.querySelector('.warp');
+// ---------- Step inside a case file, scroll to step out (film_script_v3 §E1) ----------
+// Every dive is the same move: the camera squares onto the card's evidence photo, the photo becomes the same
+// image on a screen inside the case's world, and the camera pulls back into the room. Out is the reverse.
 const hud = document.querySelector('.hud');
-const small = innerWidth < 760;
-const shellEls = [document.querySelector('header.chrome'), document.getElementById('main'), document.querySelector('.foot'), document.querySelector('.ticker'), document.querySelector('.skip-link')].filter(Boolean);
+const shellEls = [document.querySelector('header.chrome'), document.getElementById('main'), document.querySelector('.foot'), document.querySelector('.skip-link')].filter(Boolean);
 const shellInert = (on) => shellEls.forEach((el) => el.toggleAttribute('inert', on));
-let inside = null, busy = false, enteredAt = 0, returnFocus = null;
-const iris = () => { if (!small || reduced) return; warp.classList.remove('go'); void warp.offsetWidth; warp.classList.add('go'); };
+let inside = null, busy = false, enteredAt = 0, returnFocus = null, hudTimer = 0;
+const wait = (ms) => new Promise((r) => setTimeout(r, reduced ? 0 : ms));
 function fillHud(key) {
   const w = WORLD_INFO[key];
   hud.querySelector('.hud-eyebrow').textContent = w.eyebrow;
   hud.querySelector('.hud-title').textContent = w.title;
-  hud.querySelector('.hud-lines').replaceChildren(...w.lines.map((l) => Object.assign(document.createElement('li'), { textContent: l })));
+  hud.querySelector('.hud-lines').textContent = w.lines.join(' ');
   hud.querySelector('.hud-ev').href = w.href;
 }
 function openWorld(key) {
   stage.show(key); fillHud(key);
-  setTimeout(() => {
-    hud.hidden = false; body.classList.add('in-world'); shellInert(true);
-    hud.querySelector('.hud-title').focus({ preventScroll: true });
-    enteredAt = performance.now(); busy = false;
-  }, reduced ? 0 : 300);
+  hud.hidden = false; hud.classList.remove('on'); body.classList.add('in-world'); shellInert(true);
+  clearTimeout(hudTimer);
+  // The panel waits for the pull-back to settle so it never covers the move.
+  hudTimer = setTimeout(() => { hud.classList.add('on'); hud.querySelector('.hud-title').focus({ preventScroll: true }); }, reduced ? 0 : 1850);
+  enteredAt = performance.now(); busy = false;
 }
-function enter(key, from) {
+async function enter(key, from) {
   if (!stage || busy || inside || !WORLD_INFO[key]) return;
   busy = true; inside = key; returnFocus = from || document.querySelector(`.enter[data-world="${key}"]`);
   const art = document.getElementById('case-' + key);
-  if (art) { const r = art.getBoundingClientRect(); if (r.top > innerHeight * 0.5 || r.bottom < innerHeight * 0.5) art.scrollIntoView({ block: 'center', behavior: 'instant' }); }
-  if (reduced) { openWorld(key); return; }
-  stage.diveTo(key); setTimeout(iris, 400);
-  setTimeout(() => openWorld(key), 700);
+  if (art) { const r = art.getBoundingClientRect(); if (r.top > innerHeight * 0.5 || r.bottom < innerHeight * 0.5) { art.scrollIntoView({ block: 'center', behavior: 'instant' }); direct(); await wait(60); } }
+  body.classList.add('in-world');
+  await stage.diveTo(key);
+  openWorld(key);
 }
-function nextRoom() {
+function hideHud() { clearTimeout(hudTimer); hud.classList.remove('on'); }
+async function nextRoom() {
   if (!inside || busy) return;
   const i = WORLD_ORDER.indexOf(inside), key = WORLD_ORDER[(i + 1) % WORLD_ORDER.length];
-  busy = true; stage.stamp(inside); stage.exitWorld(); iris();
-  setTimeout(() => {
-    inside = key; returnFocus = document.querySelector(`.enter[data-world="${key}"]`);
-    document.getElementById('case-' + key)?.scrollIntoView({ block: 'center', behavior: 'instant' });
-    openWorld(key);
-  }, reduced ? 0 : 350);
+  busy = true; hideHud(); stage.stamp(inside);
+  await stage.exitWorld();
+  inside = key; returnFocus = document.querySelector(`.enter[data-world="${key}"]`);
+  await stage.hop(key);
+  document.getElementById('case-' + key)?.scrollIntoView({ block: 'center', behavior: 'instant' });
+  openWorld(key);
 }
-function exit() {
+async function exit() {
   if (!inside || busy || performance.now() - enteredAt < 500) return;
-  busy = true; const was = inside;
-  stage.exitWorld(); iris();
-  setTimeout(() => {
-    stage.leave(); hud.hidden = true; body.classList.remove('in-world'); shellInert(false);
-    const art = document.getElementById('case-' + was);
-    if (art) { const r = art.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) art.scrollIntoView({ block: 'center', behavior: 'instant' }); }
-    inside = null; busy = false; direct();
-    setTimeout(() => stage.stamp(was), reduced ? 0 : 900);
-    returnFocus?.focus({ preventScroll: true });
-  }, reduced ? 0 : 350);
+  busy = true; const was = inside; hideHud();
+  await stage.exitWorld();
+  hud.hidden = true; shellInert(false);
+  const art = document.getElementById('case-' + was);
+  if (art) { const r = art.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) art.scrollIntoView({ block: 'center', behavior: 'instant' }); }
+  inside = null; direct();
+  await stage.leave();
+  body.classList.remove('in-world');
+  busy = false; stage.stamp(was);
+  returnFocus?.focus({ preventScroll: true });
 }
 document.querySelectorAll('.enter').forEach((b) => b.addEventListener('click', () => enter(b.dataset.world, b)));
 hud.querySelector('.hud-back').addEventListener('click', exit);
@@ -161,7 +162,7 @@ let down = null;
 addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; }, { passive: true });
 addEventListener('click', (e) => {
   if (!stage || inside || body.classList.contains('intro-active')) return;
-  if (e.target.closest('a,button,.panel,header,.mute,.hud,.ticker')) return;
+  if (e.target.closest('a,button,.panel,header,.mute,.hud')) return;
   if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 8) return;
   const key = stage.pick(e.clientX, e.clientY);
   if (key) enter(key);

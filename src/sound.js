@@ -141,8 +141,42 @@ export function createSound({ fadeIn = 1.2 } = {}) {
     });
   }
 
-  function stopAll() { rainTicks(false); alarm(false); heartbeat(false); fade(0.0001, 1.2); setTimeout(() => ac.close().catch(() => {}), 1800); }
+
+  // ---- The TV in the dark room: a news sting and a ticking bed through a small speaker ----
+  const tvHP = ac.createBiquadFilter(); tvHP.type = 'highpass'; tvHP.frequency.value = 180;
+  const tvLP = ac.createBiquadFilter(); tvLP.type = 'lowpass'; tvLP.frequency.value = 6000;
+  const tvSend = ac.createGain(); tvSend.gain.value = 0.3;
+  tvHP.connect(tvLP); tvLP.connect(master); tvLP.connect(tvSend).connect(verb);
+  let bedTimer = 0, pad = null, subN = null, faxNode = null;
+  function news() {
+    if (pad) return;
+    const t = ac.currentTime;
+    const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(92, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.7); env(g, t, 0.005, 0.45, 1.0); o.connect(g).connect(tvHP); o.start(t); o.stop(t + 1.4);
+    const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(280, t); f.frequency.exponentialRampToValueAtTime(2200, t + 6);
+    const pg = ac.createGain(); pg.gain.setValueAtTime(0.0001, t); pg.gain.exponentialRampToValueAtTime(0.05, t + 3);
+    const oscs = [110, 164.81, 220.4, 277.2].map((fr) => { const s = ac.createOscillator(); s.type = 'sawtooth'; s.frequency.value = fr; s.connect(f); s.start(t); return s; });
+    f.connect(pg).connect(tvHP); pad = { pg, oscs };
+    let k = 0;
+    bedTimer = setInterval(() => { const tt = ac.currentTime, s = noise(), bp = ac.createBiquadFilter(), gg = ac.createGain(); bp.type = 'bandpass'; bp.frequency.value = k++ % 4 === 0 ? 2200 : 3400; bp.Q.value = 9; env(gg, tt, 0.002, 0.1, 0.05); s.connect(bp).connect(gg).connect(tvHP); s.start(tt); s.stop(tt + 0.1); }, 500);
+  }
+  function tvOpen() { const t = ac.currentTime; tvHP.frequency.setTargetAtTime(20, t, 0.27); tvLP.frequency.setTargetAtTime(18000, t, 0.27); tvSend.gain.setTargetAtTime(0.02, t, 0.27); }
+  function duck() { const t = ac.currentTime; if (pad) pad.pg.gain.setTargetAtTime(0.02, t, 0.1); clearInterval(bedTimer); }
+  function beep() { const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 2700; env(g, t, 0.003, 0.05, 0.08); o.connect(g); out(g, 0.1); o.start(t); o.stop(t + 0.15); }
+  function ring(i = 0) {
+    const t = ac.currentTime, base = [1300, 1040, 1520][i % 3];
+    for (let k = 0; k < 2; k++) { const o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain(), p = ac.createStereoPanner(); o.frequency.value = base; o2.frequency.value = base * 1.26; p.pan.value = [-0.6, 0.35, 0.7][i % 3]; const st = t + k * 0.42; env(g, st, 0.01, 0.022, 0.3); o.connect(g); o2.connect(g); g.connect(p); out(p, 0.25); o.start(st); o2.start(st); o.stop(st + 0.36); o2.stop(st + 0.36); }
+  }
+  function door() { const t = ac.currentTime, s = noise(), f = ac.createBiquadFilter(), g = ac.createGain(); f.type = 'bandpass'; f.frequency.setValueAtTime(380, t); f.frequency.linearRampToValueAtTime(680, t + 1.1); f.Q.value = 2; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.035, t + 0.2); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.1); s.connect(f).connect(g); out(g, 0.15); s.start(t); s.stop(t + 1.2); }
+  function thud() { const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(72, t); o.frequency.exponentialRampToValueAtTime(34, t + 0.22); env(g, t, 0.004, 0.22, 0.25); o.connect(g); out(g, 0.2); o.start(t); o.stop(t + 0.5); if (pad) pad.pg.gain.setTargetAtTime(0.01, t, 0.2); }
+  function fax(on) {
+    if (on && !faxNode) { const s = noise(), f = ac.createBiquadFilter(), g = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain(); f.type = 'bandpass'; f.frequency.value = 1800; f.Q.value = 3; g.gain.value = 0.01; lfo.frequency.value = 24; lg.gain.value = 0.006; lfo.connect(lg).connect(g.gain); s.connect(f).connect(g); out(g, 0.1); s.start(); lfo.start(); faxNode = { s, lfo, g }; }
+    else if (!on && faxNode) { const n = faxNode; faxNode = null; n.g.gain.setTargetAtTime(0.0001, ac.currentTime, 0.05); setTimeout(() => { try { n.s.stop(); n.lfo.stop(); } catch { /* stopped */ } }, 400); }
+  }
+  function sub() { if (subN) return; const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 40; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09, t + 1.5); o.connect(g); out(g, 0); o.start(t); subN = { o, g }; }
+  // The freeze: everything stops for 0.4 s.
+  function quiet() { const t = ac.currentTime; if (pad) pad.pg.gain.setTargetAtTime(0.0001, t, 0.02); if (subN) subN.g.gain.setTargetAtTime(0.0001, t, 0.02); }
+  function stopAll() { clearInterval(bedTimer); fax(false); quiet(); rainTicks(false); alarm(false); heartbeat(false); fade(0.0001, 1.2); setTimeout(() => ac.close().catch(() => {}), 1800); }
   function toggle() { muted = !muted; fade(level, 0.2); return !muted; }
 
-  return { ac, droneStart, droneTense, droneCut, droneResolve, rainTicks, glitch, alarm, pop, impact, key, heartbeat, chime, whoosh, resolve, stopAll, toggle };
+  return { ac, news, tvOpen, duck, beep, ring, door, thud, fax, sub, quiet, droneStart, droneTense, droneCut, droneResolve, rainTicks, glitch, alarm, pop, impact, key, heartbeat, chime, whoosh, resolve, stopAll, toggle };
 }

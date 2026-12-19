@@ -36,6 +36,30 @@ function applyScreen(mesh, mat) {
   const uv = new Float32Array(pos.count * 2); for (let i = 0; i < pos.count; i++) { uv[i * 2] = (pos.getX(i) - bb.min.x) / w; uv[i * 2 + 1] = (pos.getY(i) - bb.min.y) / h; }
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); mesh.material = mat; mesh.castShadow = false;
 }
+// The evidence screen in each world: the photo pinned on the board, shown at its own aspect, so the dive
+// can match the photo's frame to this screen's frame pixel for pixel (film_script_v3 §E1).
+const ASPECT = { 'gitlab-defense-in-depth-topology': 768 / 390, 'suricata-rules-loaded-log': 768 / 566, 'dsss-baseline-below-noise': 691 / 356, 'nmap-syn-scan': 768 / 528 };
+function evPanel(parent, name, w, gain = 0.9) {
+  const h = w / ASPECT[name];
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: evidence(name), color: new THREE.Color(gain, gain, gain) }));
+  parent.add(m); m.userData.rect = [w, h]; return m;
+}
+function rectOf(mesh) {
+  mesh.updateWorldMatrix(true, false);
+  const c = mesh.getWorldPosition(new THREE.Vector3()), q = mesh.getWorldQuaternion(new THREE.Quaternion());
+  const [w, h] = mesh.userData.rect;
+  return { c, n: V(0, 0, 1).applyQuaternion(q), up: V(0, 1, 0).applyQuaternion(q), w, h };
+}
+// A modern laptop: 14 mm aluminium slab, a thin lid, the screen. (The 1990s laptop is his alone.)
+function modernLaptop(parent, pos, ry, screenMesh) {
+  const g = new THREE.Group(); g.position.set(...pos); g.rotation.y = ry; parent.add(g);
+  const alu = std(0xa7abb0, 0.35, 0.85);
+  box(0.31, 0.014, 0.215, alu, [0, 0.007, 0], g);
+  const lid = new THREE.Group(); lid.position.set(0, 0.014, -0.105); lid.rotation.x = -0.22; g.add(lid);
+  box(0.31, 0.205, 0.006, alu, [0, 0.1025, -0.003], lid);
+  if (screenMesh) { screenMesh.position.set(0, 0.1025, 0.0006); lid.add(screenMesh); }
+  return g;
+}
 const laptopWith = (parent, pos, ry, sc, mat) => place(parent, 'classic_laptop', pos, ry, sc).then((o) => o.traverse((m) => { if (isScreen(m)) applyScreen(m, mat); }));
 
 // Server faces for 42U racks: U rails, a front patch panel at U42, servers, blanking panels, asset tags.
@@ -76,11 +100,8 @@ function boardroom(env, small) {
   box(0.06, 2.9, 9, std(0xffffff, 0.95, 0, fabric), [-3, 1.45, 0], scene);
   box(6, 2.9, 0.06, std(0x2a2b30, 0.8), [0, 1.45, -4.5], scene);
   box(6, 2.9, 0.06, std(0x2a2b30, 0.8), [0, 1.45, 4.5], scene);
-  const streaks = canvasTex(256, 512, (g, w, h) => { g.clearRect(0, 0, w, h); for (let i = 0; i < 160; i++) { const x = r() * w, y = r() * h, l = 8 + r() * 40; g.strokeStyle = `rgba(200,210,230,${0.08 + r() * 0.18})`; g.lineWidth = 1 + r(); g.beginPath(); g.moveTo(x, y); g.lineTo(x + r() * 2 - 1, y + l); g.stroke(); } }, { repeat: [3, 1.5] });
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.9), new THREE.MeshStandardMaterial({ color: 0x0b1016, transparent: true, opacity: 0.18, roughness: 0.05, metalness: 0.9, depthWrite: false }));
   glass.rotation.y = -Math.PI / 2; glass.position.set(3, 1.45, 0); scene.add(glass);
-  const rainGlass = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.9), new THREE.MeshBasicMaterial({ map: streaks, transparent: true, depthWrite: false }));
-  rainGlass.rotation.y = -Math.PI / 2; rainGlass.position.set(2.99, 1.45, 0); scene.add(rainGlass);
   const mull = std(0x1a1c20, 0.4, 0.8);
   for (let z = -4.5; z <= 4.5; z += 1.5) box(0.06, 2.9, 0.05, mull, [3, 1.45, z], scene, { cast: false });
   const sky = skyline(scene, { center: V(140, 0, 0), radius: [60, 240], baseY: -160, small });
@@ -101,8 +122,11 @@ function boardroom(env, small) {
   const seats = [];
   for (let i = 0; i < 5; i++) { const z = -2 + i; seats.push([-1.05, z, Math.PI / 2, -0.45, z], [1.05, z, -Math.PI / 2, 0.45, z]); }
   seats.push([0, 3.15, Math.PI, 0, 2.4], [0, -3.15, 0, 0, -2.4]);
+  let spinner = null;
   seats.forEach(([x, z, ry, px, pz], i) => {
-    place(scene, 'modern_arm_chair_01', [x, 0, z], ry + (r() - 0.5) * 0.25);
+    const pushed = i === 2 || i === 5 || i === 8, out = pushed ? 0.65 + r() * 0.2 : r() * 0.15;
+    const cx = x + Math.sign(x) * out, cz = z + (x === 0 ? Math.sign(z) * out : (r() - 0.5) * 0.2);
+    place(scene, 'modern_arm_chair_01', [cx, 0, cz], ry + (r() - 0.5) * (pushed ? 1.1 : 0.5)).then((o) => { if (i === 3) spinner = { o, a0: o.rotation.y }; });
     const p = new THREE.Mesh(packGeo, packMat); p.position.set(px, 0.746, pz); p.rotation.y = ry + (r() - 0.5) * 0.1; p.castShadow = p.receiveShadow = true; scene.add(p);
     const t = new THREE.Mesh(tentGeo, tentMat); t.position.set(px * 0.55, 0.77, pz + (px !== 0 ? 0.18 : 0)); t.rotation.y = ry + Math.PI / 2; scene.add(t);
     const gl = new THREE.Mesh(glassGeo, glassMat); gl.position.set(px * 0.75 + (i % 2 ? 0.05 : -0.05), 0.795, pz - 0.2); scene.add(gl);
@@ -114,13 +138,31 @@ function boardroom(env, small) {
   const charcoal = std(0x1c1d20, 0.5, 0.2);
   for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; const lobe = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.03, 24), charcoal); lobe.position.set(Math.cos(a) * 0.08, 0.015, Math.sin(a) * 0.08); lobe.castShadow = true; sp.add(lobe); }
   const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.036, 24), charcoal); hub.position.y = 0.018; sp.add(hub);
-  redLed(sp, [0, 0.0375, 0], 0.005); const ledP = new THREE.PointLight(RED, 0.08, 0.3, 2); ledP.position.set(0, 0.05, 0); sp.add(ledP);
-  const phone = box(0.075, 0.009, 0.155, std(0x0e0e10, 0.3, 0.5), [-0.35, 0.745, -1.2], scene);
-  const lock = new THREE.MeshBasicMaterial({ color: 0x0a1424 });
-  laptopWith(scene, [-0.42, 0.74, 0], Math.PI / 2, 0.85, lock); laptopWith(scene, [0.42, 0.74, -2], -Math.PI / 2, 0.85, lock);
+  redLed(sp, [0, 0.0375, 0], 0.005, 0x30d158); const ledP = new THREE.PointLight(0x30d158, 0.06, 0.3, 2); ledP.position.set(0, 0.05, 0); sp.add(ledP);
+  // Phones face up on the walnut: two lit with incoming calls, creeping as they buzz; one face down, rattling.
+  const phoneMat = std(0x0e0e10, 0.3, 0.5);
+  const phones = [[-0.35, -1.2, 0.3, true], [0.38, 1.1, -0.5, true], [-0.3, 1.7, 2.6, false]].map(([x, z, ry, up], k) => {
+    const g = new THREE.Group(); g.position.set(x, 0.741, z); g.rotation.y = ry; scene.add(g);
+    box(0.075, 0.008, 0.155, phoneMat, [0, 0.004, 0], g);
+    const s2 = new THREE.Mesh(new THREE.PlaneGeometry(0.068, 0.145), new THREE.MeshBasicMaterial({ color: 0x05070a })); s2.rotation.x = -Math.PI / 2; s2.position.y = up ? 0.0085 : -0.001; g.add(s2);
+    return { g, s2, up, x0: x, z0: z, ph: k * 1.7 };
+  });
+  // Two live dashboards on modern laptops, one white, one red; paper cups, one still steaming.
+  const dashW = screen(512, 330, (g, w, h) => { g.fillStyle = '#eef1f4'; g.fillRect(0, 0, w, h); g.fillStyle = '#c8d0d8'; g.fillRect(0, 0, w, 26); g.fillStyle = '#7d8c9c'; for (let i = 0; i < 8; i++) g.fillRect(20, 50 + i * 30, 120 + ((i * 53) % 260), 10); }, null);
+  const dashR = screen(512, 330, (g, w, h) => { g.fillStyle = '#2a0706'; g.fillRect(0, 0, w, h); g.fillStyle = '#ff4438'; g.fillRect(0, 0, w, 30); g.fillStyle = '#ff9f97'; g.font = `600 26px ${MONO}`; g.fillText('SEV-1 · OPEN', 20, 80); for (let i = 0; i < 6; i++) g.fillRect(20, 110 + i * 30, 100 + ((i * 71) % 280), 9); }, null);
+  dashW.update(0); dashR.update(0);
+  modernLaptop(scene, [-0.42, 0.74, 0.1], Math.PI / 2, new THREE.Mesh(new THREE.PlaneGeometry(0.29, 0.185), dashW.mat));
+  modernLaptop(scene, [0.42, 0.74, -2.0], -Math.PI / 2 + 0.2, new THREE.Mesh(new THREE.PlaneGeometry(0.29, 0.185), dashR.mat));
+  const cupGeo = new THREE.CylinderGeometry(0.042, 0.033, 0.12, 20); cupGeo.translate(0, 0.06, 0);
+  for (const [x, z] of [[0.3, 0.6], [-0.25, -2.4], [0.2, 2.9]]) { const c = new THREE.Mesh(cupGeo, std(0xf0ede6, 0.7)); c.position.set(x, 0.74, z); c.castShadow = true; scene.add(c); }
+  const stN = 16, stP = new Float32Array(stN * 3), stG = new THREE.BufferGeometry(); for (let i = 0; i < stN; i++) stP.set([0.3, 0.88 + r() * 0.15, 0.6], i * 3);
+  stG.setAttribute('position', new THREE.BufferAttribute(stP, 3));
+  scene.add(new THREE.Points(stG, new THREE.PointsMaterial({ size: 0.03, color: 0xffffff, transparent: true, opacity: 0.1, depthWrite: false })));
+  // A hex pen rolls across the walnut and stops against a board pack: 60° per face, slowing, ticking.
+  const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.14, 6), std(0xe0b22a, 0.5)); pen.rotation.x = Math.PI / 2; scene.add(pen);
   for (const z of [-2.2, 0, 2.2]) place(scene, 'modern_ceiling_lamp_01', [0, 1.73, z], 0, 1);
   place(scene, 'potted_plant_02', [-2.5, 0, -4.0], 0.5, 1.4);
-  // The 86-inch display, still looping the deck nobody turned off.
+  // Ceiling projector and a tensioned screen: the topology slide, the call's live captions underneath.
   const topo = evidence('gitlab-defense-in-depth-topology');
   const deck = screen(1280, 720, (g, w, h, t) => {
     const s = Math.floor(t / 4) % 4; g.fillStyle = '#0b0d10'; g.fillRect(0, 0, w, h);
@@ -132,28 +174,67 @@ function boardroom(env, small) {
     if (s !== 2) { g.fillStyle = '#5c6670'; g.font = `500 20px ${MONO}`; g.fillText('MODELLED · NIST SP 800-30', 90, h - 50); }
     deck.setBug(s === 2 ? 'EVIDENCE' : null);
   }, null);
-  const tv = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.07), deck.mat); tv.position.set(0, 1.45, -4.44); scene.add(tv);
-  box(1.96, 1.13, 0.05, std(0x0a0a0b, 0.4, 0.6), [0, 1.45, -4.48], scene, { cast: false });
-  // Frosted door: once a loop a cart's shadow passes behind it. Nobody comes in.
-  const frost = screen(256, 512, (g, w, h, t) => { const k = (t % 10) / 10; g.fillStyle = '#c7ccd3'; g.fillRect(0, 0, w, h); if (k > 0.55 && k < 0.85) { const x = ((k - 0.55) / 0.3) * (w + 200) - 160; const gr = g.createLinearGradient(x, 0, x + 160, 0); gr.addColorStop(0, 'rgba(40,44,50,0)'); gr.addColorStop(0.5, 'rgba(40,44,50,.55)'); gr.addColorStop(1, 'rgba(40,44,50,0)'); g.fillStyle = gr; g.fillRect(x, h * 0.35, 160, h * 0.6); } }, null);
+  void deck;
+  const CAP = [['CFO (remote)', 'Is this the server we were told was patched?'], ['CISO', 'Same flaw class. Different box.'], ['General Counsel', "If it's material, we file within four business days."], ['CEO (remote)', 'Then give me a number. Tonight.'], ['CISO', 'Modelled exposure, $1.996M. A $18K-a-year fix cuts $356.9K.']];
+  const IMG = { x: 80, y: 12.5, w: 1440, h: 1440 / ASPECT['gitlab-defense-in-depth-topology'] };
+  const proj = screen(1600, 900, (g, w, h, t) => {
+    const k = t % 16;
+    g.fillStyle = '#f2f2ef'; g.fillRect(0, 0, w, h);
+    if (k < 12) { if (topo.image) g.drawImage(topo.image, IMG.x, IMG.y, IMG.w, IMG.h); }
+    else {
+      g.fillStyle = '#1d1d1f'; g.font = `600 220px ${SANS}`;
+      g.fillText(k < 14 ? '$1.996M' : '$356.9K', 120, 470);
+      g.fillStyle = '#5a5f66'; g.font = `500 44px ${SANS}`; g.fillText(k < 14 ? 'MODELLED ANNUAL EXPOSURE · NIST SP 800-30' : 'CUT · $18K A YEAR', 130, 560);
+    }
+    // Live captions from the call: roll-up, two lines.
+    const n = Math.min(CAP.length, Math.floor(k / 2.4) + 1), lines = CAP.slice(Math.max(0, n - 2), n);
+    g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(0, h - 144, w, 144);
+    lines.forEach(([who, said], i) => { const y = h - 144 + 56 + i * 56; g.fillStyle = '#fff'; g.font = `600 34px ${SANS}`; g.fillText(who, 60, y); const ww = g.measureText(who).width; g.font = `500 34px ${SANS}`; g.fillText(said, 60 + ww + 22, y); });
+  }, null);
+  const scrn = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.35), new THREE.MeshBasicMaterial({ map: proj.tex, color: new THREE.Color(0.8, 0.8, 0.8) })); scrn.position.set(0, 1.55, -4.2); scene.add(scrn);
+  box(2.5, 0.05, 0.08, std(0x1a1b1e, 0.5), [0, 2.25, -4.2], scene, { cast: false });
+  const evMesh = new THREE.Object3D(); evMesh.position.set(0, 1.55 + 0.675 - (IMG.y + IMG.h / 2) / (1600 / 2.4), -4.199); evMesh.userData.rect = [IMG.w / (1600 / 2.4), IMG.h / (1600 / 2.4)]; scene.add(evMesh);
+  box(0.32, 0.12, 0.28, std(0xdedcd8, 0.5), [0, 2.78, 0.6], scene);
+  const beam = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.2, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.02, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  beam.rotation.x = Math.PI / 2; beam.position.set(0, 2.72, 0.0); scene.add(beam);
+  // The frosted wall to the corridor: two people pace behind it. The door swings shut on its closer.
+  const frost = screen(512, 512, (g, w, h, t) => {
+    g.fillStyle = '#c7ccd3'; g.fillRect(0, 0, w, h);
+    for (const [x, a] of [[150 + Math.sin(t * 0.8) * 110, 0.5], [380 + Math.sin(t * 0.5 + 2) * 70 * (t % 9 < 6 ? 1 : -1), 0.42]]) {
+      const gr = g.createRadialGradient(x, h * 0.55, 8, x, h * 0.55, 90); gr.addColorStop(0, `rgba(40,44,50,${a})`); gr.addColorStop(1, 'rgba(40,44,50,0)');
+      g.save(); g.translate(x, h * 0.55); g.scale(0.55, 1.9); g.translate(-x, -h * 0.55); g.fillStyle = gr; g.fillRect(x - 90, h * 0.55 - 90, 180, 180); g.restore();
+    }
+  }, null);
   const doorMat = new THREE.MeshStandardMaterial({ map: frost.tex, roughness: 0.4, emissive: 0xffffff, emissiveMap: frost.tex, emissiveIntensity: 0.12 });
-  const door = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 2.2), doorMat); door.rotation.y = Math.PI / 2; door.position.set(-2.96, 1.1, -3.0); scene.add(door);
+  const fwall = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 2.4), doorMat); fwall.rotation.y = Math.PI / 2; fwall.position.set(-2.95, 1.2, 0.5); scene.add(fwall);
+  const hinge = new THREE.Group(); hinge.position.set(-2.96, 0, -3.5); scene.add(hinge);
+  const door = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 2.2), doorMat); door.position.set(0.5, 1.1, 0); hinge.add(door);
   spot(K3000, 30, [0, 2.85, 0], [0, 0.7, 0], 0.9, 0.6, small ? 512 : 1024, scene);
   const spill = new THREE.PointLight(K6500, 0.6, 5, 2); spill.position.set(0, 1.45, -3.8); scene.add(spill);
   scene.add(new THREE.HemisphereLight(0x1a2233, 0x000000, 0.15));
   const glow = new THREE.DirectionalLight(SKY, 0.2); glow.position.set(10, 3, 0); scene.add(glow);
-  const cam = rig([
-    { t: 0, pos: [0, 0.7775 + 0.3 * Math.sin(0.61), 0.3 * Math.cos(0.61)], look: [0, 0.7775, 0], mm: 100 },
-    { t: 0.6, pos: [0, 0.7775 + 0.3 * Math.sin(0.61), 0.3 * Math.cos(0.61)], look: [0, 0.7775, 0], mm: 100 },
-    { t: 3.0, pos: [0, 1.15, 1.6], look: [0, 0.95, -1.2], mm: 50 },
-    { t: 10, pos: [0, 1.2, 3.3], look: [0, 1.3, -4.2], mm: 35 },
-  ], 'dolly');
   const mm = new THREE.Matrix4();
   return {
-    scene, cam, red: V(0, 0.7775, 0),
+    scene, ev: () => rectOf(evMesh),
+    pull: [{ t: 3.35, pos: [0.6, 1.45, 2.9], look: [0, 1.4, -4.2], mm: 28 }],
     update(t, dt) {
-      deck.update(t, 0.25); frost.update(t, 0.1); sky.update(t);
-      phone.position.x = -0.35 + (t % 6 < 0.5 ? Math.sin(t * 120) * 0.0015 : 0);
+      proj.update(t, 0.1); frost.update(t, 0.1); sky.update(t);
+      if (spinner) spinner.o.rotation.y = spinner.a0 + (1.2 / 0.8) * (1 - Math.exp(-0.8 * t));
+      // Door closer: 70° to 10° in 2.2 s, then the slow latch phase to 0 by 4.0 s.
+      const dA = t < 2.2 ? 70 - 60 * (1 - Math.pow(1 - t / 2.2, 2)) : Math.max(0, 10 * (1 - (t - 2.2) / 1.8));
+      hinge.rotation.y = -(dA * Math.PI) / 180;
+      for (const p of phones) {
+        const k = (t + p.ph) % 3.2, buzz = k < 0.5;
+        p.s2.material.color.setHex(p.up && k < 2.4 ? 0x3d6fa8 : 0x05070a);
+        const creep = Math.floor((t + p.ph) / 3.2) * 0.0009 + (buzz ? (k / 0.5) * 0.0009 : 0.0009);
+        p.g.position.x = p.x0 + creep * Math.cos(p.ph) + (buzz ? Math.sin(t * 190) * 0.0004 : 0);
+        p.g.position.z = p.z0 + creep * Math.sin(p.ph);
+      }
+      // Pen: rolls 0.35 m with decaying speed, one 60° face at a time, and rests on a flat.
+      const ang = (1 - Math.exp(-1.1 * t)) * 74 * (Math.PI / 3);
+      pen.position.set(0.15 + 0.0045 * ang, 0.7445, -0.9); pen.rotation.y = ang;
+      for (let i = 0; i < stN; i++) { let y = stP[i * 3 + 1] + dt * 0.04; if (y > 1.05) y = 0.88; stP[i * 3 + 1] = y; stP[i * 3] = 0.3 + Math.sin(y * 30 + i) * 0.01; }
+      stG.attributes.position.needsUpdate = true;
       for (let i = 0; i < carN; i++) { const c = carT[i]; c.u = (c.u + c.sp * dt) % 1; mm.makeTranslation(40 + c.lane * 3, -159, c.lane * (-200 + c.u * 400)); cars.setMatrixAt(i, mm); }
       cars.instanceMatrix.needsUpdate = true;
     },
@@ -233,38 +314,29 @@ function dataHall(env, small) {
     g.fillStyle = '#ece7dc'; g.font = `600 44px ${MONO}`; g.fillText(`${n.toLocaleString('en-US')} packets`, 30, h - 70);
     if (n >= 1415) { g.fillStyle = '#ff6961'; g.font = `600 28px ${MONO}`; g.fillText('T1021.002 · SMB / Windows Admin Shares', 30, h - 26); }
   });
-  laptopWith(scene, [0.18, 0.83, -5.45], Math.PI, 0.9, pl.mat);
-  const evDeck = ['suricata-rules-loaded-log', 'honeypot-tcp-conversations', 'ntopng-alerts-explorer-last-day'].map(evidence);
-  const mon = screen(640, 400, (g, w, h, t) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); drawImageFit(g, evDeck[Math.floor(t / 5) % 3].image, 10, 10, w - 20, h - 40); }, 'EVIDENCE');
-  const monG = new THREE.Group(); monG.position.set(0.35, 1.12, -5.85); monG.rotation.y = Math.PI + 0.35; scene.add(monG);
-  monG.add(new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.26), mon.mat)); box(0.44, 0.28, 0.02, std(0x0b0b0c, 0.4, 0.5), [0, 0, -0.012], monG);
-  place(scene, 'cardboard_box_01', [0.1, 0, -5.3], 0.3, 0.75);
+  laptopWith(scene, [-0.14, 0.83, -5.62], 0.35, 0.9, pl.mat);
+  // The crash cart's 24-inch monitor, on a stand, facing up the aisle: the Suricata evidence.
+  const monG = new THREE.Group(); monG.position.set(0.3, 1.13, -5.75); monG.rotation.y = 0.35; scene.add(monG);
+  const evMesh = evPanel(monG, 'suricata-rules-loaded-log', 0.5, 0.85); evMesh.position.z = 0.0015;
+  const bez = std(0x0b0b0c, 0.4, 0.5);
+  box(0.53, 0.4, 0.025, bez, [0, 0, -0.013], monG); box(0.05, 0.24, 0.03, bez, [0, -0.3, -0.04], monG); box(0.24, 0.012, 0.18, bez, [0, -0.414, -0.04], monG);
+  place(scene, 'cardboard_box_01', [-0.28, 0, -6.35], 0.3, 0.75);
   place(scene, 'korean_fire_extinguisher_01', [-0.45, 0, 0.35], 0.4, 1);
   for (const x of [-0.5, 0.5]) box(0.03, 0.015, 7.2, new THREE.MeshBasicMaterial({ color: K5000 }), [x, 2.04, -3.6], scene, { cast: false, receive: false });
   for (let i = 0; i < 3; i++) { const l = new THREE.PointLight(K5000, 1.4, 5, 2); l.position.set(0, 1.95, -1 - i * 2.6); scene.add(l); }
   spot(K4000, 14, [0.1, 2.0, -5.0], [0.15, 0.8, -5.6], 0.5, 0.5, small ? 512 : 1024, scene);
-  const hazeN = small ? 120 : 300, hz = new Float32Array(hazeN * 3); for (let i = 0; i < hazeN; i++) hz.set([(r() - 0.5) * 1.0, r() * 2, -r() * 7.2], i * 3);
-  const hazeG = new THREE.BufferGeometry(); hazeG.setAttribute('position', new THREE.BufferAttribute(hz, 3));
-  scene.add(new THREE.Points(hazeG, new THREE.PointsMaterial({ color: 0xbfd8e6, size: 0.012, transparent: true, opacity: 0.18, depthWrite: false })));
-  const cam = rig([
-    { t: 0, pos: [-0.294, 1.2, l9z], look: [-0.594, 1.2, l9z], mm: 100 },
-    { t: 0.7, pos: [-0.294, 1.2, l9z], look: [-0.594, 1.2, l9z], mm: 100 },
-    { t: 4.0, pos: [0.25, 1.45, -4.2], look: [-0.45, 1.75, l9z - 0.2], mm: 35 },
-    { t: 10, pos: [0.55, 1.3, -6.6], look: [-0.1, 0.95, -2.5], mm: 28 },
-  ], 'steadicam');
   let ledT = 0;
   return {
-    scene, cam, red: V(-0.594, 1.2, l9z),
+    scene, ev: () => rectOf(evMesh),
+    pull: [{ t: 3.35, pos: [0.42, 1.5, -2.6], look: [-0.235, 1.152, -6.5], mm: 35 }],
     update(t, dt) {
       health.visible = Math.floor(t * 2) % 2 === 0; healthP.intensity = health.visible ? 0.15 : 0;
       nicL.material.color.setHex(t % 2.5 < 0.12 ? 0x7dff9f : 0x0a3015); nicR.material.color.copy(nicL.material.color);
       ledT += dt;
       if (ledT > 1 / 12) { ledT = 0; for (let n = 0; n < LEDS.length / 6; n++) { const i = (r() * LEDS.length) | 0, L = LEDS[i], on = r() < 0.6; ledMesh.setColorAt(i, col.setHex(L.kind === 'health' ? 0x22ff66 : L.kind === 'nic' ? (on ? 0x22ff66 : 0x062a12) : on ? (r() < 0.3 ? 0x3a8dff : 0x22ff66) : 0x041a0b)); } ledMesh.instanceColor.needsUpdate = true; }
-      for (let i = 0; i < hazeN; i++) { hz[i * 3 + 1] += dt * 0.12; if (hz[i * 3 + 1] > 2) hz[i * 3 + 1] = 0; }
-      hazeG.attributes.position.needsUpdate = true;
       const open = t > 7 && t < 9.2 ? Math.sin(Math.min(1, (t - 7) / 0.5, (9.2 - t) / 0.5) * Math.PI / 2) : 0;
       farL.position.x = -0.3 - open * 0.55; farR.position.x = 0.3 + open * 0.55;
-      pl.update(t, 0.12); mon.update(t, 0.5);
+      pl.update(t, 0.12);
     },
   };
 }
@@ -278,8 +350,6 @@ function roof(env, small) {
   const r = seeded(160);
   const gravel = surface(512, 512, (g, w, h) => { g.fillStyle = '#4b4b4d'; g.fillRect(0, 0, w, h); speckle(g, w, h, 60000, ['#3a3a3c', '#5c5c5f', '#2f2f31', '#6a6a6d', '#444447'], 3, r); }, [18, 18], 4);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(36, 36), new THREE.MeshStandardMaterial({ ...gravel, roughness: 0.95 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
-  const wet = new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: 0.08, metalness: 0.6 });
-  for (let i = 0; i < 6; i++) { const pd = new THREE.Mesh(new THREE.CircleGeometry(0.6 + r() * 1.2, 24), wet); pd.rotation.x = -Math.PI / 2; pd.position.set(-2 + r() * 10, 0.004, -6 + r() * 8); pd.receiveShadow = true; scene.add(pd); }
   const capMat = std(0x7d8186, 0.4, 0.7), parMat = std(0x3e3f42, 0.9);
   for (const [w, d, x, z] of [[36, 0.3, 0, 18], [36, 0.3, 0, -18], [0.3, 36, 18, 0], [0.3, 36, -18, 0]]) { box(w, 1.1, d, parMat, [x, 0.55, z], scene); box(w + 0.05, 0.05, d + 0.1, capMat, [x, 1.12, z], scene, { cast: false }); }
   // Plant-room bulkhead (x 6..14, z -13..-7) with a propped steel door at x = 9.
@@ -299,7 +369,7 @@ function roof(env, small) {
   // Mast at the origin: ballast frame, galvanised pole, three sector antennas, a dish, coax feeders.
   const galv = std(0x8c9196, 0.5, 0.7);
   box(2.4, 0.3, 2.4, std(0x55575a, 0.8, 0.3), [0, 0.15, 0], scene);
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 6, 16), galv); pole.position.y = 3.3; pole.castShadow = true; scene.add(pole);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.135, 6, 20), galv); pole.position.y = 3.3; pole.castShadow = true; scene.add(pole);
   const radome = std(0xe8e8e4, 0.6, 0.05);
   for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2 + 0.4; const ant = box(0.3, 1.4, 0.12, radome, [Math.cos(a) * 0.45, 5.0, Math.sin(a) * 0.45], scene); ant.rotation.y = -a + Math.PI / 2; const arm = box(0.4, 0.04, 0.04, galv, [Math.cos(a) * 0.22, 5.3, Math.sin(a) * 0.22], scene); arm.rotation.y = -a; }
   const dish = new THREE.Mesh(new THREE.SphereGeometry(0.3, 24, 12, 0, Math.PI * 2, 0, 0.9), radome); dish.rotation.set(Math.PI / 2, 0, 0.6); dish.position.set(0.2, 4.2, 0.2); dish.castShadow = true; scene.add(dish);
@@ -324,7 +394,7 @@ function roof(env, small) {
   place(scene, 'exterior_aircon_unit', [-4, 0.32, -10], 0.2, 1.3); place(scene, 'exterior_aircon_unit', [-1.5, 0.32, -10.4], 0.1, 1.3);
   place(scene, 'power_box_01', [6.85, 1.6, -7.5], -Math.PI / 2, 1.3);
   // Listening post just inside the door, out of the rain; the whip antenna sits outside on the door frame.
-  place(scene, 'plastic_crate_01', [9.7, 0, -7.3], 0.9, 1); place(scene, 'plastic_crate_01', [9.7, 0.26, -7.3], 0.85, 1);
+  place(scene, 'plastic_crate_01', [7.36, 0, -6.07], 0.9, 1); place(scene, 'plastic_crate_01', [7.36, 0.26, -6.07], 0.85, 1);
   const evA = evidence('dsss-baseline-below-noise'), evB = evidence('remote-spectrum-fft-peak');
   const wf = screen(1024, 640, (g, w, h, t) => {
     const loop = Math.floor(t / 6) % 3, k = t % 6;
@@ -341,16 +411,18 @@ function roof(env, small) {
     g.fillText(locked ? 'CODE ▮▮▮▮▮▮▮▮▮▮' : 'CODE ' + Array.from({ length: 10 }, () => (r() < 0.5 ? '0' : '1')).join(''), 30, h - 96);
     g.fillStyle = locked ? '#30d158' : '#8d96a0'; g.font = `600 28px ${MONO}`; g.fillText(locked ? 'LOCKED · <1 s' : 'searching…', 30, h - 46);
   });
-  laptopWith(scene, [9.7, 0.52, -7.3], 2.5, 0.7, wf.mat);
-  box(0.12, 0.03, 0.08, std(0xb9bdc2, 0.35, 0.9), [9.95, 0.535, -7.5], scene).rotation.y = 0.9;
+  // A modern laptop on the crates just inside the door, screen toward the room: the DSSS evidence.
+  const evMesh = evPanel(new THREE.Group(), 'dsss-baseline-below-noise', 0.29, 0.9);
+  modernLaptop(scene, [7.36, 0.52, -6.07], 1.848, evMesh);
+  void wf;
+  box(0.12, 0.03, 0.08, std(0xb9bdc2, 0.35, 0.9), [7.5, 0.535, -6.3], scene).rotation.y = 0.9;
   const whip = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.5, 6), std(0x111111, 0.5)); whip.position.set(8.25, 2.35, -6.85); scene.add(whip);
   place(scene, 'security_light', [7.2, 3.0, -6.86], Math.PI, 1);
   spot(K5000, 220, [7.2, 3.0, -6.6], [0, 0.5, 0], 0.45, 0.4, small ? 1024 : 2048, scene);
   scene.add(new THREE.HemisphereLight(SKY, 0x05070a, 0.25));
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(300, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, vertexShader: 'varying vec3 vp; void main(){ vp=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec3 vp; void main(){ float h=clamp(vp.y/300.,0.,1.); gl_FragColor=vec4(mix(vec3(.16,.15,.17),vec3(.04,.05,.07),pow(h,.6)),1.); }' }));
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(300, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, vertexShader: 'varying vec3 vp; void main(){ vp=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec3 vp; void main(){ float h=clamp(vp.y/300.,0.,1.); gl_FragColor=vec4(mix(vec3(.055,.045,.048),vec3(.006,.008,.013),pow(h,.45)),1.); }' }));
   scene.add(dome);
-  const sky = skyline(scene, { radius: [70, 260], baseY: -160, small });
-  const drizzle = rain(scene, { count: small ? 500 : 1200, box: [30, 12, 30], center: V(2, 0, -2), speed: 7, opacity: 0.28 });
+  const sky = skyline(scene, { radius: [160, 420], baseY: -175, small });
   const plane = new THREE.Group(); scene.add(plane);
   const nav = [[RED, -1.5], [0x30d158, 1.5], [0xffffff, 0]].map(([c, x]) => redLed(plane, [x, 0, 0], 0.25, c));
   const vTex = canvasTex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(220,220,225,.35)'); gr.addColorStop(1, 'rgba(220,220,225,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
@@ -359,16 +431,13 @@ function roof(env, small) {
   const C = [10.26, 1.2, -7.98];
   const toL = V(9.7 - C[0], 0.62 - C[1], -7.3 - C[2]).normalize(), toM = V(-C[0], 6.35 - C[1], -C[2]).normalize();
   const endLook = V(...C).add(toL.multiplyScalar(0.48).add(toM.multiplyScalar(0.52)).normalize().multiplyScalar(6));
-  const cam = rig([
-    { t: 0, pos: C, look: [0, 6.35, 0], mm: 200 },
-    { t: 0.8, pos: C, look: [0, 6.35, 0], mm: 200 },
-    { t: 9, pos: C, look: endLook.toArray(), mm: 26 },
-  ], 'tripod');
+  void C; void endLook;
   return {
-    scene, cam, red: V(0, 6.35, 0),
+    scene, ev: () => rectOf(evMesh),
+    pull: [{ t: 3.35, pos: [9.4, 1.25, -6.65], look: [0, 0.8, 0], mm: 24 }],
     update(t, dt) {
       const on = t % 2 < 0.9; beacon.visible = on; beaconP.intensity = on ? 10 : 0;
-      sky.update(t); drizzle.update(dt); wf.update(t, 0.06);
+      sky.update(t);
       const k = (t % 14) / 14; plane.position.set(-250 + k * 500, 90, -180); nav[2].visible = Math.floor(t * 1.2) % 2 === 0;
       vap.forEach((s) => { const u = (t * 0.12 + s.userData.o) % 1; s.position.set(12.5 + u * 1.2, 4.3 + u * 3, -11 + u * 0.5); s.scale.setScalar(0.4 + u * 1.6); s.material.opacity = 0.35 * (1 - u); });
     },
@@ -432,8 +501,10 @@ function cage(env, small) {
     }
   });
   const kvm2 = screen(640, 400, (g, w, h, t) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); drawImageFit(g, ev[Math.floor(t / 5) % 2].image, 8, 8, w - 16, h - 40); }, 'EVIDENCE');
-  const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.26), kvm.mat); scr.position.set(rackX, 1.26, front + 0.03); scr.rotation.x = -0.15; scene.add(scr);
-  const scr2 = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.125), kvm2.mat); scr2.position.set(rackX + 0.08, 1.115, front + 0.33); scr2.rotation.x = -Math.PI / 2 + 0.25; scene.add(scr2);
+  const scrG = new THREE.Group(); scrG.position.set(rackX, 1.27, front + 0.12); scrG.rotation.x = -0.15; scene.add(scrG);
+  const evMesh = evPanel(scrG, 'nmap-syn-scan', 0.38, 0.85); evMesh.position.z = 0.001;
+  box(0.42, 0.29, 0.012, std(0x0b0b0c, 0.4, 0.5), [0, 0, -0.007], scrG);
+  const scr2 = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.125), kvm.mat); scr2.position.set(rackX + 0.08, 1.115, front + 0.33); scr2.rotation.x = -Math.PI / 2 + 0.25; scene.add(scr2);
   const kvmP = new THREE.PointLight(K6500, 0.4, 1.5, 2); kvmP.position.set(rackX, 1.3, front + 0.3); scene.add(kvmP);
   place(scene, 'plastic_monobloc_chair_01', [0.55, 0, 1.0], -2.6, 1);
   place(scene, 'metal_toolbox', [-0.9, 0, 1.2], 0.5, 1);
@@ -448,14 +519,10 @@ function cage(env, small) {
   const fill = [0, 1, 2].map((zz) => { const l = new THREE.PointLight(K4000, 0, 9, 2); l.position.set(0, 3.1, 2.5 - zz * 3); scene.add(l); return l; });
   const key = spot(K4000, 0, [0, 3.3, 0.5], [0.2, 0, 0.8], 0.7, 0.5, small ? 512 : 1024, scene);
   scene.add(new THREE.HemisphereLight(0x8a96a0, 0x050505, 0.08));
-  const cam = rig([
-    { t: 0, pos: [0.4, 1.225, 2.152], look: [0.4, 1.225, 1.852], mm: 100 },
-    { t: 0.6, pos: [0.4, 1.225, 2.152], look: [0.4, 1.225, 1.852], mm: 100 },
-    { t: 4.0, pos: [2.2, 1.5, 2.7], look: [0.3, 1.2, 0.2], mm: 35 },
-    { t: 10, pos: [0.9, 1.75, 2.6], look: [0.2, 1.15, 0.4], mm: 50 },
-  ], 'steadicam');
+  void kvm2;
   return {
-    scene, cam, red: V(0.4, 1.225, 1.852),
+    scene, ev: () => rectOf(evMesh),
+    pull: [{ t: 3.35, pos: [1.25, 1.62, 1.62], look: [0.15, 1.15, 0.15], mm: 28 }],
     update(t) {
       for (let zz = 0; zz < 3; zz++) {
         const on0 = 0.8 + zz * 0.8; let on = t > on0;
@@ -465,16 +532,16 @@ function cage(env, small) {
       }
       trofs.instanceColor.needsUpdate = true;
       key.intensity = t > 1.6 ? 18 : 0;
-      kvm.update(t, 0.12); kvm2.update(t, 0.5);
+      kvm.update(t, 0.12);
     },
   };
 }
 
 export const WORLD_INFO = {
-  risk: { eyebrow: '01 · Risk', title: 'The room that decides.', lines: ['$1.996M exposure, modelled.', '$356.9K cut for $18K a year.', '12 actions, each one owned.'], href: 'https://github.com/mirzaworld/grc-risk-advisory' },
-  packets: { eyebrow: '02 · Detection', title: 'The quiet move.', lines: ['1,415 packets. One lateral move.', 'Over SMB, mapped T1021.002.', '13 rules. 5 evasion gaps.'], href: 'https://github.com/mirzaworld/network-security-assessments' },
-  signals: { eyebrow: '03 · Wireless', title: 'The air is not private.', lines: ['A signal ~9 dB below noise.', 'Code brute-forced in <1 s.', '15 of 16, timed RF CTF.'], href: 'https://github.com/mirzaworld/wireless-rf-security' },
-  privilege: { eyebrow: '04 · Hardening', title: 'Knock. Refused.', lines: ['Password logins refused, on record.', 'Denied where it should be.', 'Discovery mapped to T1046.'], href: 'https://github.com/mirzaworld/linux-container-security-foundations' },
+  risk: { eyebrow: '01 · Risk', title: 'The room that decides.', lines: ['$1.996M exposure, modelled. $356.9K cut for $18K a year.'], href: 'https://github.com/mirzaworld/grc-risk-advisory' },
+  packets: { eyebrow: '02 · Detection', title: 'The quiet move.', lines: ['One lateral move in 1,415 packets, over SMB (T1021.002).'], href: 'https://github.com/mirzaworld/network-security-assessments' },
+  signals: { eyebrow: '03 · Wireless', title: 'The air is not private.', lines: ['A signal ~9 dB below the noise, recovered. Code brute-forced in under a second.'], href: 'https://github.com/mirzaworld/wireless-rf-security' },
+  privilege: { eyebrow: '04 · Hardening', title: 'Knock. Refused.', lines: ['Password logins refused. Discovery mapped to T1046.'], href: 'https://github.com/mirzaworld/linux-container-security-foundations' },
 };
 export const WORLD_ORDER = ['risk', 'packets', 'signals', 'privilege'];
 
