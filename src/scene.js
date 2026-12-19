@@ -34,7 +34,7 @@ const SCENES = ['brief', 'brief2', 'hinge', 'hinge2', 'risk', 'packets', 'signal
 // where the picture light points; what the laptop shows.
 const SHOTS = {
   brief:     { a: [V(2.3, 1.45, 2.9), V(0, 1.0, -0.4)], b: [V(1.25, 1.25, 1.9), V(0.05, 0.98, -0.2)], str: 0, spot: 'law', screen: 'idle' },
-  brief2:    { a: [V(-0.9, 1.08, 0.75), V(-0.35, 0.86, 0.05)], b: [V(0.95, 1.02, 0.55), V(0.45, 0.86, -0.25)], str: 0, spot: 'law', screen: 'idle' },
+  brief2:    { a: [V(-0.9, 1.08, 0.75), V(-0.35, 0.86, 0.05)], b: [V(0.95, 1.06, 0.6), V(-0.12, 0.9, -0.2)], str: 0, spot: 'law', screen: 'idle' },
   hinge:     { a: [V(0.25, 1.38, 1.65), V(0.05, 1.02, 0.0)], b: [V(0.0, 1.16, 0.72), V(-0.2, 1.08, -0.06)], str: 0, spot: 'equifax', screen: 'alert' },
   hinge2:    { a: [V(-0.2, 1.6, 0.6), V(-1.0, 2.0, WALL)], b: [V(-0.95, 2.05, -0.55), V(-1.2, 2.1, WALL)], str: 1, spot: 'equifax', screen: 'alert' },
   risk:      { a: [V(-0.15, 1.75, -0.6), V(-0.55, 1.62, WALL)], b: [V(-0.85, 1.5, -0.75), V(-0.5, 1.64, WALL)], str: 2, spot: 'risk', screen: 'case' },
@@ -54,7 +54,7 @@ function canvasTex(w, h, paint) {
   return t;
 }
 const speckle = (g, w, h, n, cols, size = 2) => { for (let i = 0; i < n; i++) { g.fillStyle = cols[(rand() * cols.length) | 0]; g.fillRect(rand() * w, rand() * h, size * rand() + 0.5, size * rand() + 0.5); } };
-const corkTex = () => canvasTex(1024, 512, (g, w, h) => { g.fillStyle = '#8a6239'; g.fillRect(0, 0, w, h); speckle(g, w, h, 26000, ['#6e4a28', '#a57a4c', '#5a3a1e', '#b88a58', '#7c5530'], 3); });
+const corkTex = () => { const t = canvasTex(2048, 1024, (g, w, h) => { g.fillStyle = '#8a6239'; g.fillRect(0, 0, w, h); speckle(g, w, h, 160000, ['#6e4a28', '#a57a4c', '#5a3a1e', '#b88a58', '#7c5530'], 1.6); }); t.anisotropy = 8; return t; };
 const floorTex = () => canvasTex(1024, 1024, (g, w, h) => {
   const plank = h / 8;
   for (let i = 0; i < 8; i++) {
@@ -290,6 +290,8 @@ export function createStage(canvas, { reduced }) {
     const s = SHOTS[sceneName] || SHOTS.brief, e = smooth(clamp01(localP));
     target.pos.lerpVectors(s.a[0], s.b[0], e);
     target.look.lerpVectors(s.a[1], s.b[1], e);
+    // Portrait phones: panels sit at the bottom, so lift the subject into the upper half of the frame.
+    if (small) target.look.y -= target.pos.distanceTo(target.look) * 0.22;
     target.spot.copy(spotFor(s.spot));
     const prev = SHOTS[SCENES[Math.max(0, SCENES.indexOf(sceneName) - 1)]].str;
     target.str = THREE.MathUtils.lerp(Math.min(prev, s.str), s.str, clamp01(localP * 1.6));

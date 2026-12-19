@@ -45,6 +45,8 @@ export function runIntro({ onDone }) {
   let done = false, raf = 0, snd = null;
   const timers = [];
   const at = (ms, fn) => timers.push(setTimeout(() => !done && fn(), ms));
+  const shell = [document.querySelector('header.chrome'), document.getElementById('main'), document.querySelector('.foot'), document.querySelector('a.skip-link, .skiplink')].filter(Boolean);
+  shell.forEach((el) => el.setAttribute('inert', ''));
   const S = (name, ...a) => { if (snd && !done) try { snd[name](...a); } catch { /* audio is optional */ } };
 
   // ---------- Rain inside the terminal ----------
@@ -222,6 +224,8 @@ export function runIntro({ onDone }) {
     removeEventListener('keydown', onKey); removeEventListener('resize', size);
     intro.classList.add('leaving');
     document.body.classList.remove('intro-active');
+    shell.forEach((el) => el.removeAttribute('inert'));
+    const m = document.getElementById('main'); if (m) { m.setAttribute('tabindex', '-1'); m.focus({ preventScroll: true }); }
     onDone && onDone();
     setTimeout(() => { cancelAnimationFrame(raf); intro.classList.add('gone'); }, 1200);
   }
@@ -230,7 +234,7 @@ export function runIntro({ onDone }) {
   const start = (withSound) => { if (started) return; started = true; $('.gate').classList.add('away'); roll(withSound); };
   $('.enter-sound').addEventListener('click', () => start(true));
   $('.enter-quiet').addEventListener('click', () => start(false));
-  muteBtn.addEventListener('click', () => { if (snd) { const on = snd.toggle(); muteBtn.textContent = on ? 'Sound on' : 'Sound off'; muteBtn.setAttribute('aria-pressed', String(!on)); } });
+  muteBtn.addEventListener('click', () => { if (snd) { const on = snd.toggle(); muteBtn.textContent = on ? 'Sound on' : 'Sound off'; } });
   const onKey = (e) => { if (e.key === 'Escape') finish(); };
   addEventListener('keydown', onKey);
   skip.addEventListener('click', finish);
