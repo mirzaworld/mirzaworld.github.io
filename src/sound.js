@@ -1,7 +1,7 @@
 // Score and sound design, synthesised live with the Web Audio API (no audio files).
-// Starts only after the visitor chooses "Enter with sound".
+// Starts silent; created only when the visitor turns sound on, then fades in.
 
-export function createSound() {
+export function createSound({ fadeIn = 1.2 } = {}) {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return null;
   const ac = new AC();
@@ -10,7 +10,7 @@ export function createSound() {
   master.connect(comp).connect(ac.destination);
   let level = 0.8, muted = false;
   const fade = (to, t = 0.4) => master.gain.setTargetAtTime(muted ? 0.0001 : to, ac.currentTime, t / 3);
-  fade(level, 1.2);
+  fade(level, fadeIn);
 
   // Shared noise buffer
   const nb = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);

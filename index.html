@@ -40,7 +40,7 @@
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%2307090C%27/%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%276%27 fill=%27%233FD0C9%27/%3E%3C/svg%3E">
 <style>.no-intro .intro{display:none}</style>
-<noscript><style>.intro{display:none}.panel{opacity:1;transform:none}#stage,.vignette{display:none}body.intro-active{overflow:auto}</style></noscript>
+<noscript><style>.intro{display:none}.panel{opacity:1;transform:none}#stage,.vignette,.enter,.hint-touch,.ticker{display:none}.act,.case{min-height:auto}body.intro-active{overflow:auto}</style></noscript>
 </head>
 <body class="intro-active">
 <script>try{if(sessionStorage.getItem("introSeen")||location.hash||matchMedia("(prefers-reduced-motion: reduce)").matches){document.body.classList.remove("intro-active");document.documentElement.classList.add("no-intro")}}catch(e){}</script>
@@ -58,21 +58,11 @@
     <a href="#contact">Contact</a>
   </nav>
 </header>
+<div class="ticker" aria-hidden="true"><div class="ticker-track"><b>SIMULATED FEED</b>  ·  <b class="a">ALERT</b> ET SCAN nmap SYN sweep 198.51.100.23 → 10.0.4.0/24  ·  <b class="g">PASS</b> ssh key auth 10.0.2.15  ·  <b class="r">DROP</b> ssh password auth refused ×14 from 203.0.113.9  ·  <b class="a">TRIAGE</b> SMB admin share, workstation → file server  ·  <b class="g">CLOSED</b> phishing report, URL blocked at proxy  ·  <b class="r">DROP</b> outbound 4444 from 10.0.6.31  ·  <b class="a">REVIEW</b> privileged access recert, 3 owners outstanding  ·  <b class="g">PATCHED</b> CVE backlog: 2 high → 0  ·  <b class="a">ALERT</b> DNS to newly seen domain from 10.0.3.44  ·  <b class="g">EVIDENCE</b> sha256 verified, chain intact  ·  <b class="a">ALERT</b> ET SCAN nmap SYN sweep 198.51.100.23 → 10.0.4.0/24  ·  <b class="g">PASS</b> ssh key auth 10.0.2.15  ·  <b class="r">DROP</b> ssh password auth refused ×14 from 203.0.113.9  ·  <b class="a">TRIAGE</b> SMB admin share, workstation → file server  ·  <b class="g">CLOSED</b> phishing report, URL blocked at proxy  ·  <b class="r">DROP</b> outbound 4444 from 10.0.6.31  ·  <b class="a">REVIEW</b> privileged access recert, 3 owners outstanding  ·  <b class="g">PATCHED</b> CVE backlog: 2 high → 0  ·  <b class="a">ALERT</b> DNS to newly seen domain from 10.0.3.44  ·  <b class="g">EVIDENCE</b> sha256 verified, chain intact</div></div>
 
 <!-- Cold open, "Chain of Custody". Skippable; skipped automatically for reduced motion. -->
-<div id="intro" class="intro" role="region" aria-label="Opening film (simulation)">
-  <p class="visually-hidden">Simulation. Green binary code runs down a terminal until a single red bit corrupts it and the screen turns red. Dozens of attack windows flood the screen: AI prompt injection against a banking assistant, a deepfake CFO video call, an AI agent wiring money, voice-clone bank fraud, account takeover, SIM swap, ransomware, phishing, data exfiltration and many MITRE ATT&amp;CK techniques. Then Mirza logs in and runs the NIST SP 800-61 incident handling lifecycle: preparation, detection and analysis, containment with evidence preserved under chain of custody, eradication and recovery, and post-incident review. Each phase shuts attacks down until the code is green again. Closing words: every breach ends up as evidence; I find the weakness, contain the damage and document it so it holds up; now I test the controls before an attacker does.</p>
-
-  <div class="gate">
-    <p class="gate-kicker">Mirza Saad Ali Baig presents</p>
-    <p class="gate-title">Chain of Custody</p>
-    <p class="gate-sub">A forty-second film about a breach, the response, and the evidence it leaves behind.</p>
-    <div class="gate-actions">
-      <button class="enter-sound" type="button">Enter with sound</button>
-      <button class="enter-quiet" type="button">Enter silently</button>
-    </div>
-    <p class="gate-note">Headphones recommended</p>
-  </div>
+<div id="intro" class="intro" role="region" aria-label="Opening sequence (simulation)">
+  <p class="visually-hidden">Simulation. Friday night, rain. In a glass office tower one floor's screens turn red and people gather; the view crosses the street, follows a colleague through the security floor into Mirza's office and onto his laptop. There, green code runs down a terminal until a single red bit corrupts it. Dozens of attack windows flood the screen: AI prompt injection against a banking assistant, a deepfake CFO video call, voice-clone bank fraud, account takeover, ransomware, phishing and many MITRE ATT&amp;CK techniques. Mirza logs in and runs the NIST SP 800-61 incident handling lifecycle: preparation, detection and analysis, containment with evidence preserved, eradication and recovery, and post-incident review. Each phase shuts attacks down until the code is green again. Closing words: every breach ends up as evidence; I find the weakness, contain the damage and document it so it holds up; now I test the controls before an attacker does.</p>
 
   <div class="mac" aria-hidden="true">
     <div class="mac-bar"><span class="lights"><i></i><i></i><i></i></span><span class="mac-title">mirza — -zsh — 160×48</span></div>
@@ -87,22 +77,13 @@
 
   <div class="verdict" aria-hidden="true">
     <p class="v1">Every breach ends up as evidence.</p>
-    <p class="v2">Who knew. Which control failed. Who has to be told, and by when.</p>
     <p class="v3">I find the weakness, contain the damage, and document it so it holds up.</p>
     <p class="v4"><b>Now I test the controls before an attacker does.</b></p>
-    <div class="v5">
-      <ul>
-        <li><span>Risk assessment</span> · NIST SP 800-30, ISO 27001, SOC 2</li>
-        <li><span>Incident response</span> · NIST SP 800-61, evidence chain of custody</li>
-        <li><span>Detection</span> · Suricata, packet analysis, MITRE ATT&amp;CK</li>
-        <li><span>Regulatory edge</span> · four years of legal practice</li>
-      </ul>
-    </div>
   </div>
 
-  <button id="skip" class="skip" type="button">Skip film <kbd>Esc</kbd></button>
-  <button class="mute" type="button" hidden>Sound on</button>
-  <p class="sim-note" aria-hidden="true">Simulation · RFC 5737 addresses · example domains · fictional figures</p>
+  <button id="skip" class="skip" type="button">Skip <kbd>Esc</kbd></button>
+  <button class="mute ask" type="button" aria-pressed="false"><span class="ic" aria-hidden="true"></span><span class="lbl">Sound off</span><span class="hint"><span class="hint-key"> · click for sound</span><span class="hint-touch-only"> · tap for sound</span></span></button>
+  <p class="sim-note" aria-hidden="true">Mirza Baig · Cyber risk &amp; GRC · simulation, fictional figures</p>
 </div>
 
 <main id="main">
@@ -110,150 +91,153 @@
 
   <section class="act" id="brief" data-scene="brief">
     <div class="panel">
-      <p class="eyebrow">Cyber risk · GRC · Incident response · AI governance</p>
+      <p class="eyebrow">Cyber risk · Detection · Incident response</p>
       <h1>Mirza Saad Ali Baig</h1>
-      <p class="lede">I assess security risk, test controls, detect and respond to attacks, and report it in a way auditors, regulators and boards can act on.</p>
-      <p class="sub">MS Cybersecurity, Northeastern University, May 2027 · ISC2 Certified in Cybersecurity · four years of regulatory practice before security · Boston</p>
-      <p class="cta-row"><a class="btn" href="#cases">See the work</a> <a class="link" href="https://www.linkedin.com/in/saadmirza-grc">LinkedIn ›</a></p>
+      <p class="lede">I find what breaks. Then I prove it.</p>
+      <p class="sub">MS Cybersecurity, Northeastern '27 · ISC2 CC · 4 yrs regulatory law</p>
+      <p class="cta-row"><a class="btn" href="#cases">Open the case files</a> <a class="link" href="https://github.com/mirzaworld/grc-risk-advisory/tree/main/01-hga-quantitative-risk-assessment">Read a risk memo ›</a></p>
     </div>
   </section>
 
   <section class="act" id="practice" data-scene="brief2">
     <div class="panel">
-      <p class="eyebrow">What I do</p>
-      <h2>Find the risk. Prove the control. Contain the incident.</h2>
+      <p class="eyebrow">Method</p>
+      <h2>Assess. Detect. Respond.</h2>
       <dl class="facts">
-        <div><dt>Assess</dt><dd>Quantified security risk assessments (NIST SP 800-30), control mapping to NIST SP 800-53, ISO 27001 and SOC 2, ITGC and access-review testing.</dd></div>
-        <div><dt>Detect</dt><dd>Packet and log analysis, Suricata IDS rules tested for evasion, MITRE ATT&amp;CK mapping, availability and DoS testing.</dd></div>
-        <div><dt>Respond</dt><dd>Incident handling to NIST SP 800-61, signed evidence hand-offs, root-cause analysis of real breaches (Equifax, Capital One), findings written for boards and regulators.</dd></div>
+        <div><dt>Assess</dt><dd>Risk in dollars.</dd></div>
+        <div><dt>Detect</dt><dd>Rules that catch the next one.</dd></div>
+        <div><dt>Respond</dt><dd>Evidence that holds up.</dd></div>
       </dl>
-      <p class="sub">My edge: four years of regulatory practice. I read a requirement the way an examiner will, and write findings that survive one.</p>
     </div>
   </section>
 
   <section class="act" id="hinge" data-scene="hinge">
     <div class="panel">
-      <p class="eyebrow">Equifax, 2017</p>
+      <p class="eyebrow">Equifax · 2017</p>
       <h2>One unpatched server.</h2>
-      <p>In March 2017 a fix was released for a known flaw in Apache Struts (CVE-2017-5638). One Equifax system that used it stayed unpatched for months.</p>
+      <p>Fix in March. Breach in May.</p>
       <div class="stats">
         <div><b>~147M</b><span>people affected</span></div>
-        <div><b>$700M</b><span>maximum settlement with the FTC, CFPB and US states</span></div>
+        <div><b>$700M</b><span>settlement, up to</span></div>
       </div>
     </div>
   </section>
 
   <section class="act" id="turn" data-scene="hinge2">
     <div class="panel">
-      <h2>A breach starts as a technical failure.</h2>
-      <p class="lede">It ends as notification duties, regulators and a board that has to answer for it. I work on both ends: stopping the failure, and proving what happened.</p>
+      <h2>Every breach reaches a board.</h2>
+      <p class="lede">I read the logs. I write the memo.</p>
+      <p class="visually-hidden">On the desk, case folders keep landing: deepfake calls, prompt injection, LLM data leaks, shadow AI and more.</p>
     </div>
   </section>
 
   <div id="cases" class="cases-head">
-    <p class="eyebrow">The work</p>
-    <h2>Four bodies of work. Each one links to the evidence.</h2>
+    <p class="eyebrow">Case files</p>
+    <h2>Four files. One thread.</h2>
+    <p class="sub hint-touch">Click a file to step inside.</p>
   </div>
 
-  <article class="act case" id="case-risk" data-scene="risk">
+  <article class="act case" id="case-risk" data-scene="risk" data-world="risk">
     <div class="panel">
-      <p class="eyebrow">01 · Governance, risk and compliance</p>
-      <h2>Risk assessments with a dollar figure and an owner.</h2>
+      <p class="eyebrow">01 · Risk</p>
+      <h2>Risk, priced.</h2>
       <div class="stats">
-        <div><b>$1.996M</b><span>annual risk exposure modelled (NIST SP 800-30)</span></div>
-        <div><b>$356.9K</b><span>risk reduction for $18K a year</span></div>
-        <div><b>12</b><span>remediation actions with named owners (Equifax root cause)</span></div>
+        <div><b>$1.996M</b><span>exposure, modelled</span></div>
+        <div><b>$356.9K</b><span>cut for $18K a year</span></div>
+        <div><b>12</b><span>actions, each owned</span></div>
       </div>
-      <p class="sub">Also: GitLab enterprise risk programme ($547K projected to cut risk by $1.35M), Capital One 2019 board brief, ITGC user-access review, control mapping to GLBA, HIPAA, PCI DSS and NIST SP 800-53, phishing-simulation memo, privacy policy.</p>
-      <a class="link" href="https://github.com/mirzaworld/grc-risk-advisory">View the evidence ›</a>
+      <p class="tag">Modelled · NIST SP 800-30</p>
+      <p class="cta-row"><button class="enter" type="button" data-world="risk">Step inside</button> <a class="link" href="https://github.com/mirzaworld/grc-risk-advisory">Evidence ›</a></p>
     </div>
   </article>
 
-  <article class="act case" id="case-packets" data-scene="packets">
+  <article class="act case" id="case-packets" data-scene="packets" data-world="packets">
     <div class="panel">
-      <p class="eyebrow">02 · Detection and network defence</p>
-      <h2>Find the intruder in the traffic. Write the rule for the next one.</h2>
+      <p class="eyebrow">02 · Detection</p>
+      <h2>Caught in the traffic.</h2>
       <div class="stats">
-        <div><b>1,415</b><span>packets triaged to isolate an SMB lateral-movement session (T1021.002)</span></div>
-        <div><b>13</b><span>Suricata IDS rules written; 5 evasion gaps found</span></div>
-        <div><b>3rd</b><span>in a graduate cohort for a database-lock denial-of-service study</span></div>
+        <div><b>1,415</b><span>packets → one lateral move</span></div>
+        <div><b>13</b><span>rules · 5 evasion gaps</span></div>
       </div>
-      <p class="sub">Also: ARP poisoning detection (T1557.002), brute-force resilience testing, firewall policy, network segmentation, NetFlow monitoring, passive OSINT exposure assessment.</p>
-      <a class="link" href="https://github.com/mirzaworld/network-security-labs">View the evidence ›</a>
+      <p class="cta-row"><button class="enter" type="button" data-world="packets">Step inside</button> <a class="link" href="https://github.com/mirzaworld/network-security-assessments">Evidence ›</a></p>
     </div>
   </article>
 
-  <article class="act case" id="case-signals" data-scene="signals">
+  <article class="act case" id="case-signals" data-scene="signals" data-world="signals">
     <div class="panel">
-      <p class="eyebrow">03 · Wireless and RF security</p>
-      <h2>Measuring, jamming and replaying radio to see where wireless trust breaks.</h2>
+      <p class="eyebrow">03 · Wireless</p>
+      <h2>Trust, broken over the air.</h2>
       <div class="stats">
-        <div><b>~9 dB</b><span>DSSS signal recovered below the noise floor</span></div>
-        <div><b>&lt;1 s</b><span>to brute-force a 10-chip spreading code</span></div>
-        <div><b>433 MHz</b><span>fixed-code remote replayed; rolling code recommended</span></div>
+        <div><b>~9 dB</b><span>below the noise, recovered</span></div>
+        <div><b>&lt;1 s</b><span>10-chip code brute-forced</span></div>
+        <div><b>15/16</b><span>timed RF and Wi-Fi CTF</span></div>
       </div>
-      <p class="sub">Also: FM jamming thresholds (−4.5 dB degrades, 7.5 dB silences), WPA2-PSK Wi-Fi assessment, RF challenge write-up.</p>
-      <a class="link" href="https://github.com/mirzaworld/wireless-rf-security">View the evidence ›</a>
+      <p class="cta-row"><button class="enter" type="button" data-world="signals">Step inside</button> <a class="link" href="https://github.com/mirzaworld/wireless-rf-security">Evidence ›</a></p>
     </div>
   </article>
 
-  <article class="act case" id="case-privilege" data-scene="privilege">
+  <article class="act case" id="case-privilege" data-scene="privilege" data-world="privilege">
     <div class="panel">
-      <p class="eyebrow">04 · Systems hardening</p>
-      <h2>Hardened Linux and containers, each control tested by an attempt it refused.</h2>
+      <p class="eyebrow">04 · Hardening</p>
+      <h2>Locked down. Then attacked.</h2>
       <div class="stats">
-        <div><b>Ed25519</b><span>key-only SSH, root login disabled, rejections verified in auth.log</span></div>
-        <div><b>ACLs</b><span>least privilege with negative tests on an encrypted Ubuntu build</span></div>
-        <div><b>T1046</b><span>nmap service discovery mapped to ATT&amp;CK</span></div>
+        <div><b>auth.log</b><span>password logins refused</span></div>
+        <div><b>ACLs</b><span>denied where it should be</span></div>
+        <div><b>T1046</b><span>discovery, mapped</span></div>
       </div>
-      <p class="sub">Also: Docker network isolation, TLS in containers, macOS host security posture review.</p>
-      <a class="link" href="https://github.com/mirzaworld/linux-container-security-foundations">View the evidence ›</a>
-      <p class="private-note">Available on request: C data structures, Java object-oriented design, Python foundations.</p>
+      <p class="cta-row"><button class="enter" type="button" data-world="privilege">Step inside</button> <a class="link" href="https://github.com/mirzaworld/linux-container-security-foundations">Evidence ›</a></p>
     </div>
   </article>
 
   <section class="act" id="skills" data-scene="person">
     <div class="panel wide">
-      <p class="eyebrow">Skills</p>
-      <h2>What the work above demonstrates.</h2>
+      <p class="eyebrow">Toolkit</p>
       <div class="skill-grid">
-        <div><h3>Risk and compliance</h3><ul><li>Security risk assessment</li><li>NIST SP 800-30, CSF, 800-53</li><li>ISO 27001, SOC 2</li><li>Risk registers and treatment</li></ul></div>
-        <div><h3>Audit and controls</h3><ul><li>ITGC and control testing</li><li>User access reviews</li><li>SOX, third-party risk</li><li>Policy and audit evidence</li></ul></div>
-        <div><h3>Security operations</h3><ul><li>Incident response (NIST SP 800-61)</li><li>Evidence integrity, chain of custody</li><li>Detection engineering (Suricata)</li><li>MITRE ATT&amp;CK, packet analysis</li><li>Linux and container hardening</li></ul></div>
-        <div><h3>Governance and privacy</h3><ul><li>Board and executive reporting</li><li>Data privacy (GDPR, US state laws)</li><li>AI governance (IAPP AIGP in progress)</li><li>Regulatory interpretation</li></ul></div>
+        <div><h3>Risk</h3><ul><li>NIST SP 800-30</li><li>SP 800-53 mapping</li><li>Risk registers</li></ul></div>
+        <div><h3>Audit</h3><ul><li>SOX ITGC access review</li><li>GLBA, HIPAA, PCI DSS</li><li>Root-cause analysis</li></ul></div>
+        <div><h3>Operations</h3><ul><li>Suricata, Wireshark</li><li>MITRE ATT&amp;CK</li><li>NIST SP 800-61</li></ul></div>
+        <div><h3>Systems</h3><ul><li>Linux, SSH, ACLs</li><li>Docker isolation</li><li>SDR, Wi-Fi</li></ul></div>
       </div>
-      <p class="private-note">More hands-on work: <a href="https://github.com/mirzaworld/applied-security-labs">a signed evidence chain-of-custody tool, a TOCTOU privilege-escalation race and XSS, with fixes ↗</a></p>
+      <p class="private-note">Also: <a href="https://github.com/mirzaworld/applied-security-labs">signed chain-of-custody tool, TOCTOU race, XSS ↗</a> · C, Java and Python work on request</p>
     </div>
   </section>
 
   <section class="act" id="person" data-scene="person2">
-    <div class="panel wide">
-      <p class="eyebrow">About</p>
-      <h2>Security analyst with a regulator's eye.</h2>
+    <div class="panel">
+      <p class="eyebrow">Before security</p>
+      <h2>Law first.</h2>
       <ol class="timeline">
-        <li><b>LL.B. (Hons)</b> University of Sussex</li>
-        <li><b>Dual LL.M.</b> Business Law, Taxation and Compliance; International Commercial Law. CY Cergy Paris Université and University of Dundee</li>
+        <li><b>LL.B. (Hons)</b> Sussex</li>
+        <li><b>Dual LL.M.</b> Dundee · CY Cergy Paris</li>
         <li><b>Advocate</b> Sindh High Court</li>
-        <li><b>Four years</b> of regulatory practice: corporate lawyer at a Legal 500 Tier-1 firm in Karachi (due diligence on finance transactions over PKR 5bn, SECP filings); UAE VAT compliance advisory in Dubai; tax litigation, including the full withdrawal of a contested penalty</li>
-        <li><b>MS Cybersecurity</b> Northeastern University, expected May 2027</li>
+        <li><b>4 years</b> corporate, tax and regulatory practice, Karachi and Dubai</li>
+        <li><b>MS Cybersecurity</b> Northeastern, May 2027</li>
       </ol>
-      <p class="sub">ISC2 Certified in Cybersecurity (CC), 2026 · IAPP AIGP in progress</p>
-      <p class="sub">Champion, Cortex XSIAM capture-the-flag workshop, 2026 (1st of 18, 27 of 28 challenges) · <a href="https://github.com/mirzaworld/wireless-rf-security/tree/main/06-rf-wifi-ctf">15 of 16 in a timed RF and Wi-Fi CTF</a> · <a href="https://github.com/mirzaworld/network-security-labs/tree/main/10-dos-gitea-sqlite-contention">3rd in a graduate cohort for a denial-of-service study</a></p>
+      <p class="sub">ISC2 CC · IAPP AIGP (in progress) · 1st of 18, Cortex XSIAM CTF workshop</p>
     </div>
   </section>
 
   <section class="act final" id="contact" data-scene="final">
     <div class="panel center">
-      <h2 class="final-name">Mirza Saad Ali Baig</h2>
-      <p class="lede">For GRC, IT risk and security advisory roles, where regulation, evidence and technical controls have to be explained in the same room.</p>
-      <p class="sub">Boston, MA · CV available on request</p>
+      <h2 class="final-name">Let's talk.</h2>
+      <p class="lede">GRC, cyber risk and IT audit roles from May 2027.</p>
       <p class="cta-row">
         <a class="btn" href="https://www.linkedin.com/in/saadmirza-grc">Message on LinkedIn</a>
         <a class="link" href="https://github.com/mirzaworld">GitHub ›</a>
       </p>
+      <p class="sub">Boston · CV on request</p>
     </div>
   </section>
 </main>
+
+<div class="warp" aria-hidden="true"></div>
+<aside class="hud" hidden aria-live="polite">
+  <p class="hud-eyebrow"></p>
+  <h2 class="hud-title" tabindex="-1"></h2>
+  <ul class="hud-lines"></ul>
+  <p class="hud-row"><a class="link hud-ev" href="#">Evidence ›</a> <button class="hud-next" type="button">Next room ›</button> <button class="hud-back" type="button">Back</button></p>
+  <p class="hud-hint">Scroll or Esc to step out</p>
+</aside>
 
 <footer class="foot">
   <p>© 2026 Mirza Saad Ali Baig. Real-time 3D built with Three.js; 3D models from Poly Haven (CC0). The opening film is a simulation using documentation address ranges, example domains and fictional figures.</p>

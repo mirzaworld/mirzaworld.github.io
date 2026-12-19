@@ -1,5 +1,6 @@
-// Cold open, "Chain of Custody".
-// Title card -> digital rain in a macOS terminal -> one red bit corrupts it -> attack windows flood
+// Cold open, "Chain of Custody" (film_script_v2 §1.3).
+// 3D opening (tower in rain, floor 22 goes red, the security floor, his laptop) -> the laptop's rain
+// canvas takes the screen -> one red bit corrupts it -> attack windows flood
 // the screen (AI and banking first, then the ATT&CK long tail) -> freeze -> Mirza logs in and runs the
 // NIST SP 800-61 incident lifecycle; each phase shuts attacks down and the code turns green ->
 // closing argument. Simulation only: RFC 5737 addresses, example domains, fictional figures.
@@ -36,13 +37,13 @@ function spreadTimes(cols, rows, oc, or, { colDelay, accel, vRows, jump }) {
   return out;
 }
 
-export function runIntro({ onDone }) {
+export function runIntro({ onDone, opening = null }) {
   const intro = document.getElementById('intro');
   const $ = (sel) => intro.querySelector(sel);
   const skip = document.getElementById('skip');
   const muteBtn = $('.mute');
   const small = innerWidth < 760;
-  let done = false, raf = 0, snd = null;
+  let done = false, raf = 0, snd = null, phase = 'rain';
   const timers = [];
   const at = (ms, fn) => timers.push(setTimeout(() => !done && fn(), ms));
   const shell = [document.querySelector('header.chrome'), document.getElementById('main'), document.querySelector('.foot'), document.querySelector('a.skip-link, .skiplink')].filter(Boolean);
@@ -98,7 +99,7 @@ export function runIntro({ onDone }) {
 
   // ---------- Attack windows ----------
   const layer = $('.wins');
-  const total = small ? 36 : 92;
+  const total = small ? 18 : 40;
   const deck = [...VIRAL, ...shuffle(CATALOGUE)].slice(0, total);
   const wins = [];
   function openWindow(a, k) {
@@ -139,20 +140,19 @@ export function runIntro({ onDone }) {
   };
   async function type(text, cls, ms = 55, secret = false) {
     const sp = addLine('', cls);
-    for (const ch of text) { if (done) return; sp.textContent = sp.textContent.slice(0, -1) + (secret ? '•' : ch) + '\n'; S('key'); await sleep(ms + rnd() * 40); }
+    for (const ch of text) { if (done) return; sp.textContent = sp.textContent.slice(0, -1) + (secret ? '•' : ch) + '\n'; S('key'); await sleep(ms + rnd() * ms * 0.6); }
   }
 
   async function respond() {
-    ir.classList.add('on'); S('heartbeat', true);
-    await sleep(500);
-    await type('login: mirza', 'p');
-    await type('Password: ', 'p', 30);
-    irLog.lastChild.textContent = 'Password: '; await type('••••••••••••', 'p', 60, true);
+    phase = 'respond'; ir.classList.add('on'); S('heartbeat', true);
+    await sleep(250);
+    await type('login: mirza', 'p', 26);
+    addLine('Password: ••••••••••••', 'p');
     addLine('Last login: Fri Dec 18 21:04:11 on console', 'dim');
-    await sleep(350);
-    await type('mirza@soc-01 ~ % respond --playbook nist-sp-800-61', 'cmd', 34);
+    await sleep(150);
+    await type('mirza@soc-01 ~ % respond --playbook nist-sp-800-61', 'cmd', 14);
     S('heartbeat', false); S('chime', 0);
-    await sleep(300);
+    await sleep(200);
     ir.classList.add('big'); irTitle.textContent = 'IR-0417 · NIST SP 800-61 incident handling · mirza@soc-01';
     irPhases.innerHTML = RESPONSE.map((p) => `<li>${p.phase}</li>`).join('');
     const items = irPhases.querySelectorAll('li');
@@ -161,24 +161,25 @@ export function runIntro({ onDone }) {
       if (done) return;
       const ph = RESPONSE[pi]; items[pi].classList.add('now');
       addLine(`## ${ph.phase}`, 'ph');
-      for (let li = 0; li < ph.lines.length; li++) {
+      const lines = ph.lines.slice(0, 2);
+      for (let li = 0; li < lines.length; li++) {
         if (done) return;
-        const [text, cls] = ph.lines[li];
+        const [text, cls] = lines[li];
         addLine('  ' + text, cls); S('key');
         if (ph.flag && li === 0) { open.forEach((w) => w.el.classList.add('flag')); S('alarm', false); }
-        if (ph.flag && li === 2) { const fp = open.filter((_, i) => i % 4 === 3); close(fp, 'dismissed'); open = open.filter((w) => !fp.includes(w)); }
+        if (ph.flag && li === 1) { const fp = open.filter((_, i) => i % 4 === 3); close(fp, 'dismissed'); open = open.filter((w) => !fp.includes(w)); }
         if (ph.contain) {
           if (li === 0) { greenAt = now(); seed = null; intro.classList.add('restoring'); speed = 1; $('.mac-title').textContent = 'mirza — integrity restoring…'; }
           const n = Math.ceil(open.length * 0.22); const batch = open.splice(0, n); close(batch, 'secured'); S('whoosh');
         }
-        if (ph.eradicate) { const n = Math.ceil(open.length / Math.max(1, ph.lines.length - li)); const batch = open.splice(0, n); close(batch, 'secured'); if (batch.length) S('whoosh'); }
-        await sleep(small ? 300 : 340);
+        if (ph.eradicate) { const n = Math.ceil(open.length / Math.max(1, lines.length - li)); const batch = open.splice(0, n); close(batch, 'secured'); if (batch.length) S('whoosh'); }
+        await sleep(150);
       }
       items[pi].classList.remove('now'); items[pi].classList.add('ok'); S('chime', pi + 1);
-      await sleep(380);
+      await sleep(250);
     }
     close(open, 'secured'); open = []; $('.mac-title').textContent = 'mirza — integrity verified';
-    await sleep(600);
+    await sleep(400);
     ir.classList.add('leaving');
     verdict();
   }
@@ -186,39 +187,51 @@ export function runIntro({ onDone }) {
   // ---------- Closing argument ----------
   const show = (sel) => $('.verdict ' + sel)?.classList.add('on');
   function verdict() {
-    intro.classList.add('verdicting'); S('droneResolve'); S('resolve'); S('rainTicks', false);
+    phase = 'verdict'; intro.classList.add('verdicting'); S('droneResolve'); S('resolve'); S('rainTicks', false);
     show('.v1');
-    at(1600, () => show('.v2'));
-    at(3500, () => show('.v3'));
-    at(5300, () => show('.v4'));
-    at(6900, () => show('.v5'));
-    at(11500, finish);
+    at(1400, () => show('.v3'));
+    at(2800, () => show('.v4'));
+    at(4600, finish);
   }
 
   // ---------- The cut ----------
-  async function roll(withSound) {
-    intro.classList.add('rolling');
-    if (withSound) { snd = createSound(); if (snd) { muteBtn.hidden = false; S('droneStart'); S('rainTicks', true); } }
-    await sleep(60); size(); draw();
-    addEventListener('resize', size);
-    const R0 = 3.4;
-    at(R0 * 1000, () => { seed = [Math.round(cols * 0.42), Math.round(rows * 0.4)]; seedCol = 'r'; S('glitch'); });
-    at((R0 + 0.9) * 1000, () => { seed = null; redAt = now(); S('droneTense', 7); S('rainTicks', true, true); });
-    at((R0 + 2.4) * 1000, () => { intro.classList.add('alarm'); $('.mac-title').textContent = 'mirza — integrity check FAILED'; S('alarm', true); speed = 1.5; });
-    // Flood, accelerating.
-    let tt = (R0 + 2.2) * 1000, gap = 300;
-    deck.forEach((a, k) => { at(tt, () => openWindow(a, k)); tt += gap; gap = Math.max(32, gap * 0.93); });
-    const F = tt + 1200;
+  const seedNow = () => { phase = 'seed'; seed = [Math.round(cols * 0.42), Math.round(rows * 0.4)]; seedCol = 'r'; S('glitch'); };
+  const redNow = () => { phase = 'red'; seed = null; redAt = now(); S('droneTense', 7); S('rainTicks', true, true); };
+  function attack() {
+    phase = 'alarm'; intro.classList.add('alarm'); $('.mac-title').textContent = 'mirza — integrity check FAILED'; S('alarm', true); speed = 1.5;
+    // Flood, accelerating: 140 ms between windows, x0.9 each, never under 28 ms.
+    let tt = 0, gap = 140;
+    deck.forEach((a, k) => { at(tt, () => openWindow(a, k)); tt += gap; gap = Math.max(28, gap * 0.9); });
+    const F = tt + 1600;
     at(F, () => {
-      intro.classList.add('freeze'); intro.classList.remove('alarm'); speed = 0.04;
+      phase = 'freeze'; intro.classList.add('freeze'); intro.classList.remove('alarm'); speed = 0.04;
       S('alarm', false); S('droneCut'); S('impact'); S('rainTicks', false);
     });
-    at(F + 1300, () => { respond(); });
+    at(F + 800, () => { respond(); });
+  }
+  async function roll() {
+    // Outside first (when the 3D opening runs): set the clear overlay before anything fades in.
+    if (opening) { intro.classList.add('exterior'); document.body.classList.add('intro-exterior'); }
+    intro.classList.add('rolling');
+    phase = 'rain';
+    await sleep(60); size(); draw();
+    addEventListener('resize', size);
+    if (opening) {
+      // Outside first: the overlay is clear, the 3D stage plays; the laptop's screen is this rain canvas.
+      await opening.play({ canvas, onOffice: () => { at(500, seedNow); at(1000, redNow); } });
+      if (done) return;
+      intro.classList.add('handoff'); intro.classList.remove('exterior'); document.body.classList.remove('intro-exterior');
+      if (phase !== 'red') redNow();
+      attack();
+      return;
+    }
+    at(3400, seedNow); at(4300, redNow); at(5800, attack);
   }
 
   function finish() {
     if (done) return; done = true;
-    timers.forEach(clearTimeout);
+    timers.forEach(clearTimeout); opening?.cancel();
+    intro.classList.remove('exterior'); document.body.classList.remove('intro-exterior');
     if (snd) snd.stopAll();
     try { sessionStorage.setItem('introSeen', '1'); } catch { /* storage blocked */ }
     removeEventListener('keydown', onKey); removeEventListener('resize', size);
@@ -230,14 +243,23 @@ export function runIntro({ onDone }) {
     setTimeout(() => { cancelAnimationFrame(raf); intro.classList.add('gone'); }, 1200);
   }
 
-  let started = false;
-  const start = (withSound) => { if (started) return; started = true; $('.gate').classList.add('away'); roll(withSound); };
-  $('.enter-sound').addEventListener('click', () => start(true));
-  $('.enter-quiet').addEventListener('click', () => start(false));
-  muteBtn.addEventListener('click', () => { if (snd) { const on = snd.toggle(); muteBtn.textContent = on ? 'Sound on' : 'Sound off'; } });
-  const onKey = (e) => { if (e.key === 'Escape') finish(); };
+  // Sound is opt-in: the film starts silent and the score fades in only when asked for.
+  const label = (on) => { muteBtn.classList.toggle('on', on); muteBtn.classList.remove('ask'); muteBtn.querySelector('.lbl').textContent = on ? 'Sound on' : 'Sound off'; muteBtn.setAttribute('aria-pressed', String(on)); };
+  function catchUp() {
+    if (phase === 'rain' || phase === 'seed') { S('droneStart'); S('rainTicks', true); }
+    else if (phase === 'red') { S('droneStart'); S('droneTense', 4); S('rainTicks', true, true); }
+    else if (phase === 'alarm') { S('droneStart'); S('droneTense', 2); S('rainTicks', true, true); } // never start the alarm mid-scene
+    else if (phase === 'respond') { S('heartbeat', true); }
+    else if (phase === 'verdict') { S('droneResolve'); }
+  }
+  function toggleSound() {
+    if (!snd) { snd = createSound({ fadeIn: 2.5 }); if (!snd) return; label(true); catchUp(); return; }
+    label(snd.toggle());
+  }
+  muteBtn.addEventListener('click', toggleSound);
+  const onKey = (e) => { if (e.key === 'Escape') finish(); else if ((e.key === 'm' || e.key === 'M') && !e.metaKey && !e.ctrlKey) toggleSound(); };
   addEventListener('keydown', onKey);
   skip.addEventListener('click', finish);
-  $('.enter-sound').focus({ preventScroll: true });
+  roll();
   return finish;
 }
