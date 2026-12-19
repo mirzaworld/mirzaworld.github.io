@@ -55,9 +55,10 @@ addEventListener('scroll', onScroll, { passive: true });
 addEventListener('resize', onScroll);
 
 function rollStage() {
-  body.classList.add('stage-on');
   direct();
-  if (stage && !reduced) stage.start();
+  if (!stage) return;
+  stage.ready.then(() => { body.classList.add('stage-on'); direct(); });
+  if (!reduced) stage.start();
 }
 
 // Cold open once per session; never under reduced motion.
@@ -70,5 +71,6 @@ if (intro && !reduced && !seen && !location.hash) {
   runIntro({ onDone: rollStage });
 } else {
   intro?.classList.add('gone');
+  body.classList.remove('intro-active');
   rollStage();
 }

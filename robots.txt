@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://mirzaworld.github.io/sitemap.xml
