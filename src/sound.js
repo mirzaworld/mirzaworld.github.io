@@ -162,11 +162,11 @@ export function createSound({ fadeIn = 1.2 } = {}) {
   }
   // ---- The broadcast voices (recorded locally with an open TTS model), played through the set's speaker ----
   const voices = {};
-  function loadVoices(names = ['anchor1', 'analyst', 'anchor2']) {
+  function loadVoices(names = ['anchor1', 'guest', 'anchor2']) {
     return Promise.all(names.map((n) => voices[n] || (voices[n] = fetch(`audio/${n}.m4a`).then((r) => r.arrayBuffer()).then((b) => ac.decodeAudioData(b)).catch(() => null))));
   }
   let voiceNode = null;
-  function voice(name, { phone = false, gain = 0.9 } = {}) {
+  function voice(name, { phone = false, video = false, gain = 0.9 } = {}) {
     return loadVoices([name]).then(([buf]) => {
       if (!buf) return 0;
       const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = buf; g.gain.value = gain;
@@ -176,6 +176,11 @@ export function createSound({ fadeIn = 1.2 } = {}) {
         hp.type = 'highpass'; hp.frequency.value = 320; lp.type = 'lowpass'; lp.frequency.value = 3300;
         const c = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; c[i] = Math.tanh(2.2 * x) / Math.tanh(2.2); } sh.curve = c;
         node = src.connect(hp).connect(lp).connect(sh);
+      } else if (video) {                // a guest on a video call: 120 Hz - 7.5 kHz and a small room
+        const hp = ac.createBiquadFilter(), lp = ac.createBiquadFilter(), dl = ac.createDelay(0.1), fb = ac.createGain(), wet = ac.createGain(), mix = ac.createGain();
+        hp.type = 'highpass'; hp.frequency.value = 120; lp.type = 'lowpass'; lp.frequency.value = 7500; dl.delayTime.value = 0.023; fb.gain.value = 0.3; wet.gain.value = 0.15;
+        const dry = src.connect(hp).connect(lp); dry.connect(mix); dry.connect(dl); dl.connect(fb).connect(dl); dl.connect(wet).connect(mix);
+        node = mix;
       }
       node.connect(g).connect(tvHP);
       if (pad) pad.pg.gain.setTargetAtTime(0.012, ac.currentTime, 0.2);   // the bed ducks under speech
@@ -187,7 +192,10 @@ export function createSound({ fadeIn = 1.2 } = {}) {
   function voiceStop() { if (voiceNode) { try { voiceNode.stop(); } catch { /* ended */ } voiceNode = null; } }
   function tvOpen() { const t = ac.currentTime; tvHP.frequency.setTargetAtTime(20, t, 0.27); tvLP.frequency.setTargetAtTime(18000, t, 0.27); tvSend.gain.setTargetAtTime(0.02, t, 0.27); }
   function duck() { const t = ac.currentTime; if (pad) pad.pg.gain.setTargetAtTime(0.02, t, 0.1); clearInterval(bedTimer); }
-  function beep() { const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 2700; env(g, t, 0.003, 0.05, 0.08); o.connect(g); out(g, 0.1); o.start(t); o.stop(t + 0.15); }
+  function beep(f = 2700, v = 1) { const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(), vg = ac.createGain(); vg.gain.value = v; o.frequency.value = f; env(g, t, 0.003, 0.05, 0.08); o.connect(g).connect(vg); out(vg, 0.1); o.start(t); o.stop(t + 0.15); }
+  // A closure tick (about -30 dB), never closer than 25 ms to the last.
+  let lastTick = 0;
+  function tick() { const t = ac.currentTime; if (t - lastTick < 0.025) return; lastTick = t; const s = ac.createBufferSource(), b = ac.createBuffer(1, 220, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < 220; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / 30); s.buffer = b; const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2500; const g = ac.createGain(); g.gain.value = 0.03; s.connect(hp).connect(g); out(g, 0); s.start(t); }
   function ring(i = 0) {
     const t = ac.currentTime, base = [1300, 1040, 1520][i % 3];
     for (let k = 0; k < 2; k++) { const o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain(), p = ac.createStereoPanner(); o.frequency.value = base; o2.frequency.value = base * 1.26; p.pan.value = [-0.6, 0.35, 0.7][i % 3]; const st = t + k * 0.42; env(g, st, 0.01, 0.022, 0.3); o.connect(g); o2.connect(g); g.connect(p); out(p, 0.25); o.start(st); o2.start(st); o.stop(st + 0.36); o2.stop(st + 0.36); }
@@ -204,5 +212,5 @@ export function createSound({ fadeIn = 1.2 } = {}) {
   function stopAll() { voiceStop(); clearInterval(bedTimer); fax(false); quiet(); rainTicks(false); alarm(false); heartbeat(false); fade(0.0001, 1.2); setTimeout(() => ac.close().catch(() => {}), 1800); }
   function toggle() { muted = !muted; fade(level, 0.2); return !muted; }
 
-  return { ac, news, loadVoices, voice, voiceStop, tvOpen, duck, beep, ring, door, thud, fax, sub, quiet, droneStart, droneTense, droneCut, droneResolve, rainTicks, glitch, alarm, pop, impact, key, heartbeat, chime, whoosh, resolve, stopAll, toggle };
+  return { ac, news, loadVoices, voice, voiceStop, tvOpen, duck, beep, tick, ring, door, thud, fax, sub, quiet, droneStart, droneTense, droneCut, droneResolve, rainTicks, glitch, alarm, pop, impact, key, heartbeat, chime, whoosh, resolve, stopAll, toggle };
 }

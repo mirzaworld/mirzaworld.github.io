@@ -76,6 +76,33 @@ body.intro-exterior #stage { opacity: 1; transition: opacity .8s var(--ease); }
 .mwin.closing { opacity: 0 !important; transition: opacity .15s linear; }
 .mwin.genie { transform: translate(var(--gx, 180px), 420px) scale(.06, .04) !important; opacity: .2 !important; transition: transform .5s cubic-bezier(.55,0,.8,.4), opacity .5s; transform-origin: 50% 100%; }
 .intro.focus .storm { filter: brightness(.55); }
+.flood .mbody { font-size: 11px; line-height: 14px; }
+.wins.flag .storm:not(.ok):not(.fp) { box-shadow: 0 0 0 1px rgba(255,59,48,.7), 0 0 24px rgba(255,59,48,.18), 0 18px 50px rgba(0,0,0,.55); }
+.wins.flag .storm:not(.ok):not(.fp) .mbar { background: #2a1212; }
+.storm.ok { box-shadow: 0 0 0 1px #30d158, 0 0 24px rgba(48,209,88,.22), 0 18px 50px rgba(0,0,0,.55) !important; filter: none !important; }
+.storm.ok .mbar { background: #12301b !important; }
+.intro .wins .storm.fp { filter: grayscale(1) brightness(.6); }
+.mbody .okl { color: #30d158; } .mbody .fpl { color: #8a8f98; }
+.mwin.storm.closing { transform: scale(.98) !important; transition: opacity .15s linear, transform .15s linear; }
+.intro.redpulse .desk::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 400; background: radial-gradient(ellipse at center, transparent 50%, rgba(255,40,30,.5)); animation: redpulse 1s ease-in-out infinite; }
+@keyframes redpulse { 0%, 100% { opacity: 0; } 50% { opacity: .28; } }
+/* The IR console (v5 §3.2): Terminal chrome, irctl inside */
+.irc .mbody { display: flex; flex-direction: column; background: #0b0d10; font: 400 12px/16px "Plex Mono", ui-monospace, Menlo, monospace; color: #c9c6bf; padding: 8px 12px 4px; white-space: pre; }
+.irc-head { flex: none; padding-bottom: 7px; margin-bottom: 6px; border-bottom: 1px solid #23262b; color: #8a8f98; }
+.irc .h { color: #d8d8dc; } .irc .m, .irc .ps-pend { color: #8a8f98; } .irc .ps-done { color: #30d158; } .irc .ps-act { color: #ffb000; animation: ircpulse 1s ease-in-out infinite; }
+/* While the console is up, the three banners group into one stack (macOS groups an app's alerts) */
+.notes.grouped .note + .note { margin-top: -62px; transform: scale(.95) translateY(8px); opacity: .55; }
+.notes.grouped .note + .note + .note { transform: scale(.9) translateY(16px); opacity: .3; }
+.notes.grouped .note + .note > * { visibility: hidden; }
+.notes.grouped .note { transition: margin .4s var(--ease), transform .4s var(--ease), opacity .4s; }
+.notes.away { opacity: 0; transform: translateY(-140px); transition: opacity .35s, transform .45s var(--ease); pointer-events: none; }
+.notes.grouped .note.out { transform: translateX(380px) !important; opacity: 0 !important; }
+@keyframes ircpulse { 50% { opacity: .55; } }
+.irc-log { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; }
+.irl { opacity: 0; transition: opacity .12s linear; overflow: hidden; text-overflow: clip; } .irl.on { opacity: 1; } .irl.ok { color: #30d158; } .irl.warn { color: #ffb000; }
+.irc-bar { flex: none; height: 22px; padding: 0 12px; background: #1b1f24; border-top: 1px solid #23262b; color: #d8d8dc; font: 400 12px/22px "Plex Mono", ui-monospace, Menlo, monospace; white-space: pre; overflow: hidden; }
+.irc .chip { display: inline-block; margin-right: 10px; }
+@media (max-width: 599px) { .irc .mbody { font-size: 10px; line-height: 13px; padding: 4px 8px 2px; } .irc-head { padding-bottom: 3px; margin-bottom: 3px; white-space: nowrap; overflow: hidden; } .irc-bar { font-size: 10px; height: 18px; line-height: 18px; } }
 /* His terminal: 13/17, tmux status bar, zsh conventions */
 .term .mbody { font-size: 13px; line-height: 17px; color: #e6e4df; background: #1a1a1a; white-space: pre-wrap; word-break: break-all; overflow-y: hidden; padding: 6px 10px 4px; }
 .term.drag { transition: left .45s var(--ease), top .45s var(--ease), width .45s var(--ease), height .45s var(--ease); }
