@@ -67,13 +67,14 @@ export function createSound({ fadeIn = 1.2 } = {}) {
 
   // ---- Alarm: soft two-tone pulse ----
   let alarmT = 0;
-  function alarm(on) {
+  // The P1 tone. far: heard from 700 m across the river (low-passed at 700 Hz, about -30 dB).
+  function alarm(on, far = false) {
     clearInterval(alarmT); if (!on) return;
     let hi = false;
     const beep = () => {
       const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(), f = ac.createBiquadFilter();
-      o.type = 'triangle'; o.frequency.value = hi ? 880 : 660; hi = !hi; f.type = 'lowpass'; f.frequency.value = 2400;
-      o.connect(f).connect(g); out(g, 0.35); env(g, t, 0.02, 0.07, 0.38); o.start(t); o.stop(t + 0.45);
+      o.type = 'triangle'; o.frequency.value = hi ? 880 : 660; hi = !hi; f.type = 'lowpass'; f.frequency.value = far ? 700 : 2400;
+      o.connect(f).connect(g); out(g, 0.35); env(g, t, 0.02, far ? 0.03 : 0.07, 0.38); o.start(t); o.stop(t + 0.45);
     };
     beep(); alarmT = setInterval(beep, 520);
   }
@@ -159,6 +160,31 @@ export function createSound({ fadeIn = 1.2 } = {}) {
     let k = 0;
     bedTimer = setInterval(() => { const tt = ac.currentTime, s = noise(), bp = ac.createBiquadFilter(), gg = ac.createGain(); bp.type = 'bandpass'; bp.frequency.value = k++ % 4 === 0 ? 2200 : 3400; bp.Q.value = 9; env(gg, tt, 0.002, 0.1, 0.05); s.connect(bp).connect(gg).connect(tvHP); s.start(tt); s.stop(tt + 0.1); }, 500);
   }
+  // ---- The broadcast voices (recorded locally with an open TTS model), played through the set's speaker ----
+  const voices = {};
+  function loadVoices(names = ['anchor1', 'analyst', 'anchor2']) {
+    return Promise.all(names.map((n) => voices[n] || (voices[n] = fetch(`audio/${n}.m4a`).then((r) => r.arrayBuffer()).then((b) => ac.decodeAudioData(b)).catch(() => null))));
+  }
+  let voiceNode = null;
+  function voice(name, { phone = false, gain = 0.9 } = {}) {
+    return loadVoices([name]).then(([buf]) => {
+      if (!buf) return 0;
+      const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = buf; g.gain.value = gain;
+      let node = src;
+      if (phone) {                       // a remote guest on a line: 300 Hz - 3.4 kHz and a little grit
+        const hp = ac.createBiquadFilter(), lp = ac.createBiquadFilter(), sh = ac.createWaveShaper();
+        hp.type = 'highpass'; hp.frequency.value = 320; lp.type = 'lowpass'; lp.frequency.value = 3300;
+        const c = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; c[i] = Math.tanh(2.2 * x) / Math.tanh(2.2); } sh.curve = c;
+        node = src.connect(hp).connect(lp).connect(sh);
+      }
+      node.connect(g).connect(tvHP);
+      if (pad) pad.pg.gain.setTargetAtTime(0.012, ac.currentTime, 0.2);   // the bed ducks under speech
+      src.start(); voiceNode = src;
+      src.onended = () => { if (voiceNode === src) { voiceNode = null; if (pad) pad.pg.gain.setTargetAtTime(0.04, ac.currentTime, 0.4); } };
+      return buf.duration;
+    });
+  }
+  function voiceStop() { if (voiceNode) { try { voiceNode.stop(); } catch { /* ended */ } voiceNode = null; } }
   function tvOpen() { const t = ac.currentTime; tvHP.frequency.setTargetAtTime(20, t, 0.27); tvLP.frequency.setTargetAtTime(18000, t, 0.27); tvSend.gain.setTargetAtTime(0.02, t, 0.27); }
   function duck() { const t = ac.currentTime; if (pad) pad.pg.gain.setTargetAtTime(0.02, t, 0.1); clearInterval(bedTimer); }
   function beep() { const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 2700; env(g, t, 0.003, 0.05, 0.08); o.connect(g); out(g, 0.1); o.start(t); o.stop(t + 0.15); }
@@ -175,8 +201,8 @@ export function createSound({ fadeIn = 1.2 } = {}) {
   function sub() { if (subN) return; const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 40; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09, t + 1.5); o.connect(g); out(g, 0); o.start(t); subN = { o, g }; }
   // The freeze: everything stops for 0.4 s.
   function quiet() { const t = ac.currentTime; if (pad) pad.pg.gain.setTargetAtTime(0.0001, t, 0.02); if (subN) subN.g.gain.setTargetAtTime(0.0001, t, 0.02); }
-  function stopAll() { clearInterval(bedTimer); fax(false); quiet(); rainTicks(false); alarm(false); heartbeat(false); fade(0.0001, 1.2); setTimeout(() => ac.close().catch(() => {}), 1800); }
+  function stopAll() { voiceStop(); clearInterval(bedTimer); fax(false); quiet(); rainTicks(false); alarm(false); heartbeat(false); fade(0.0001, 1.2); setTimeout(() => ac.close().catch(() => {}), 1800); }
   function toggle() { muted = !muted; fade(level, 0.2); return !muted; }
 
-  return { ac, news, tvOpen, duck, beep, ring, door, thud, fax, sub, quiet, droneStart, droneTense, droneCut, droneResolve, rainTicks, glitch, alarm, pop, impact, key, heartbeat, chime, whoosh, resolve, stopAll, toggle };
+  return { ac, news, loadVoices, voice, voiceStop, tvOpen, duck, beep, ring, door, thud, fax, sub, quiet, droneStart, droneTense, droneCut, droneResolve, rainTicks, glitch, alarm, pop, impact, key, heartbeat, chime, whoosh, resolve, stopAll, toggle };
 }

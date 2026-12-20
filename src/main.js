@@ -29,36 +29,61 @@ try {
   const probe = document.createElement('canvas');
   if (!(probe.getContext('webgl2') || probe.getContext('webgl'))) throw new Error('no webgl');
   stage = createStage(document.getElementById('stage'), { reduced });
+  if (reduced) document.getElementById('transcript')?.setAttribute('open', '');   // no film: its words, in full, as text
 } catch {
   body.classList.add('no-webgl');
 }
 
+// The largest vertical gap the text panels leave free, as fractions of the viewport height. Phones stack full-width
+// panels, so the board camera frames its subject inside this gap.
+const chrome = document.querySelector('header.chrome');
+function freeBand() {
+  const vh = innerHeight, top0 = chrome ? chrome.getBoundingClientRect().bottom : 0;
+  const rs = [...document.querySelectorAll(innerWidth < 600 ? '.act.cur > .panel, .cases-head.cur' : '.act > .panel, .cases-head')].map((e) => e.getBoundingClientRect()).filter((r) => r.height && r.bottom > top0 && r.top < vh).sort((a, b) => a.top - b.top);
+  let y = top0, best = [top0, top0];
+  for (const r of rs) { if (r.top - y > best[1] - best[0]) best = [y, r.top]; y = Math.max(y, r.bottom); }
+  if (vh - y > best[1] - best[0]) best = [y, vh];
+  return [best[0] / vh, best[1] / vh];
+}
 // Scroll direction: which shot is on, and how far through it we are.
-const sections = [...document.querySelectorAll('[data-scene]')];
-let ticking = false;
+const sections = [...document.querySelectorAll('[data-scene]')], casesHead = document.querySelector('.cases-head');
+let ticking = false, lastActive = null;
 function direct() {
   ticking = false;
   if (!stage) return;
   const mid = innerHeight * 0.5, map = {};
-  let active = sections[0].dataset.scene, local = 0;
+  // Between sections (the case-files header) hold the last shot where it ended.
+  let active = lastActive || sections[0].dataset.scene, local = lastActive ? 1 : 0;
   for (const s of sections) {
     const r = s.getBoundingClientRect();
-    const p = Math.min(1, Math.max(0, (mid - r.top) / r.height));
+    let p = Math.min(1, Math.max(0, (mid - r.top) / r.height));
+    // The last section can never scroll its far end to mid-screen: measure it against how far it can actually go.
+    if (s === sections[sections.length - 1]) { const maxY = document.documentElement.scrollHeight - innerHeight, pMax = (mid - (r.top + scrollY - maxY)) / r.height; if (pMax > 0.05 && pMax < 1) p = Math.min(1, Math.max(0, (mid - r.top) / r.height / pMax)); }
     map[s.dataset.scene] = p;
     if (r.top <= mid && r.bottom > mid) { active = s.dataset.scene; local = p; }
   }
   if (sections.length && sections[sections.length - 1].getBoundingClientRect().bottom <= mid) { active = 'final'; local = 1; }
-  stage.setScroll(active, local, map);
+  if (sections[0].getBoundingClientRect().top > mid) { active = sections[0].dataset.scene; local = 0; }
+  lastActive = active;
+  // Phones show one panel at a time (CSS keys off .cur); case panels swap their figures for the finding at the sheet key.
+  const atMid = sections.some((s) => { const r = s.getBoundingClientRect(); return r.top <= mid && r.bottom > mid; });
+  sections.forEach((s) => { s.classList.toggle('cur', atMid && s.dataset.scene === active); s.classList.toggle('kb', s.classList.contains('case') && s.dataset.scene === active && local > 0.72); });
+  casesHead?.classList.toggle('cur', !atMid);   // the case-files header owns the gap between sections
+  stage.setScroll(active, local, map, freeBand());
   if (reduced) stage.snap();
 }
 const onScroll = () => { if (!ticking) { ticking = true; requestAnimationFrame(direct); } };
 addEventListener('scroll', onScroll, { passive: true });
 addEventListener('resize', onScroll);
 
-function rollStage() {
+function rollStage(handoff = null) {
   direct();
   if (!stage) return;
-  stage.ready.then(() => { body.classList.add('stage-on'); direct(); });
+  if (handoff) { scrollTo(0, 0); body.classList.add('pulling');
+    // A cut, not a fade from black: the canvas, already holding the cover frame, shows at full opacity on the swap.
+    const cv = document.getElementById('stage'); if (cv) { cv.style.transition = 'none'; body.classList.add('stage-on'); requestAnimationFrame(() => requestAnimationFrame(() => { cv.style.transition = ''; })); }
+    const ps = document.querySelector('.pull-skip'); if (ps) ps.onclick = () => stage.skipPull(); Promise.resolve(stage.pullBack(handoff)).finally(() => body.classList.remove('pulling')); }
+  stage.ready.then(() => { body.classList.add('stage-on'); direct(); WORLD_ORDER.forEach((k, i) => setTimeout(() => stage.prefetch(k), 4000 + i * 2500)); });
   if (!reduced) stage.start();
 }
 
@@ -70,7 +95,7 @@ if (intro && !reduced && !seen && !location.hash) {
   body.classList.add('intro-active');
   scrollTo(0, 0);
   const opening = stage ? { play: (o) => stage.playOpening(o), cancel: () => stage.cancelOpening() } : null;
-  runIntro({ onDone: rollStage, opening, warm: stage ? () => stage.warm() : null });
+  runIntro({ onDone: rollStage, opening, warm: stage ? () => stage.warm() : null, prep: stage ? (c) => stage.preparePull(c) : null, aspectOf: stage ? () => stage.screenAspect() : null });
 } else {
   intro?.classList.add('gone');
   body.classList.remove('intro-active');
@@ -145,6 +170,8 @@ hud.querySelector('.hud-next').addEventListener('click', nextRoom);
 // The first wheel or swipe inside a room steps out instead of scrolling the page.
 addEventListener('wheel', (e) => { if (inside) { e.preventDefault(); exit(); } }, { passive: false });
 addEventListener('touchmove', (e) => { if (inside) { e.preventDefault(); exit(); } }, { passive: false });
+// Esc during the pull-back skips to its last frame, as the film's Skip does.
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && body.classList.contains('pulling')) { e.preventDefault(); stage?.skipPull(); } });
 addEventListener('keydown', (e) => {
   if (!inside) return;
   if (e.key === 'ArrowRight') { e.preventDefault(); nextRoom(); return; }

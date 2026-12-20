@@ -60,7 +60,7 @@
 </header>
 <!-- The opening, "Zero-Week". Skippable; never shown under reduced motion. -->
 <div id="intro" class="intro" role="region" aria-label="Opening sequence (simulation)">
-  <p class="visually-hidden">Simulation. A late-night news broadcast on a fictional channel reports a "zero-week": seven days of unpatched attacks driven by AI and quantum computing. The live shot zooms into one office tower where a single floor's screens turn red. Inside, the security floor is empty, chairs pushed back, phones ringing; voices argue in a glass meeting room. A glass door marked "Mirza Baig, Cyber Risk &amp; GRC" slides open, and on his laptop one red digit spreads through the green code. Attack windows flood the screen. Mirza logs in and runs the NIST SP 800-61 incident handling lifecycle until the code is green again. Closing words: every breach ends up as evidence; I find the weakness, contain the damage and document it so it holds up; now I test the controls before an attacker does.</p>
+  <p class="visually-hidden">Simulation. A late-night news broadcast on a fictional channel, ARLOW 24. On screen: BREAKING · AI-DRIVEN ATTACKS. Warnings of faster, automated intrusions. ON THE LINE · R. Halden, former incident responder (fictional). Live · Financial District · 21:47. QUANTUM DEADLINE: 2035. The anchor: "Good evening. Security agencies are warning tonight that criminal groups are using AI to find and exploit software flaws faster than companies can patch them." A former incident responder, on the phone: "These are AI agents. They scan, they write the exploit, they move on their own. The gap between a fix and an attack used to be weeks. Now it can be hours." On the video wall behind the voices: "AI-driven attacks. Flaws found and exploited faster than they are patched." A chart titled "The patch window": before, weeks from fix to exploit; now, it can be hours. The anchor: "And with quantum computing coming, the deadline to replace today's encryption is 2035. Live pictures now from the financial district." The live shot crosses the river to a dark office tower. One floor's screens wake red; the only lit office is Mirza's. On his laptop, twelve windows log an attack across every vector: an exploited web server, AI-written phishing, a deepfake call to the help desk, password spraying, lateral movement, ransomware staging, DNS exfiltration, a command-and-control beacon, prompt injection, a stolen cloud key, a hijacked VPN session, and an encryption inventory not yet ready for quantum computing. He records the session as evidence, signs in with a hardware key, reads the alerts, isolates the hosts, adds an intrusion-prevention rule, revokes the stolen access, hashes and signs the evidence before rebuilding anything, rebuilds the server, resets the domain's Kerberos key, verifies that alerts are at zero, and maps each step to NIST CSF 2.0, SOC 2 and ISO 27001. The quantum exposure goes to the risk register. Closing words: Every breach ends up as evidence. I find the weakness, contain it, and write it up so it holds up. Now I test the controls before an attacker does.</p>
 
   <div class="preroll">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="7" rx="1.5"/><rect x="17" y="14" width="4" height="7" rx="1.5"/></svg>
@@ -68,22 +68,26 @@
     <button class="begin" type="button">Begin</button>
   </div>
 
-  <div class="mac" aria-hidden="true"><canvas class="rain"></canvas></div>
-  <div class="wins" aria-hidden="true"></div>
-
-  <div class="ir" aria-hidden="true">
-    <div class="mac-bar"><span class="lights"><i></i><i></i><i></i></span><span class="mac-title">console — login</span></div>
-    <pre class="ir-log"></pre>
+  <div class="desk" aria-hidden="true">
+    <div class="frame">
+      <div class="menubar"><span class="mb-l"><b>Terminal</b><span>Shell</span><span>Edit</span><span>View</span><span>Window</span><span>Help</span></span><span class="mb-r">Fri 18 Dec&nbsp;&nbsp;21:47</span></div>
+      <div class="wins"></div>
+      <div class="notes"></div>
+      <div class="dock"><i class="di-folder"></i><i class="di-term"></i><i class="di-notes"></i><i class="di-chart"></i><i class="di-gear"></i><span class="dsep"></span><i class="di-doc"><span class="dtip">→ risk register</span></i></div>
+    </div>
   </div>
 
   <div class="verdict" aria-hidden="true">
     <p class="v1">Every breach ends up as evidence.</p>
-    <p class="v3">I find the weakness, contain the damage, and document it so it holds up.</p>
-    <p class="v4"><b>Now I test the controls before an attacker does.</b></p>
+    <p class="v2">I find the weakness, contain it, and write it up so it holds up.</p>
+    <p class="v3"><b>Now I test the controls before an attacker does.</b></p>
   </div>
 
+  <p class="cc" aria-hidden="true"></p>
+  <p class="credit" aria-hidden="true">Buildings: NYC Open Data, Building Footprints (NYC OTI)</p>
   <button id="skip" class="skip" type="button">Skip <kbd>Esc</kbd></button>
   <button class="mute on" type="button" aria-pressed="true"><span class="ic" aria-hidden="true"></span><span class="lbl">Sound on</span></button>
+  <button class="ccbtn" type="button" aria-pressed="false" aria-label="Captions">CC</button>
   <p class="sim-note" aria-hidden="true">Simulation · fictional figures</p>
 </div>
 
@@ -116,7 +120,7 @@
     <div class="panel">
       <p class="eyebrow">Equifax · 2017</p>
       <h2>One unpatched server.</h2>
-      <p class="body">Fix in March. Breach in May.</p>
+      <p class="body">Fix in March. Breach in May. My after-action report, from the public record.</p>
       <div class="figs">
         <div><b>~147M</b><span>people affected</span></div>
         <div><b>$700M</b><span>maximum settlement</span></div>
@@ -148,8 +152,9 @@
         <div><b>$356.9K</b><span>risk cut, $18K/yr cost</span></div>
         <div><b>12</b><span>owned actions</span></div>
       </div>
+      <dl class="finding" aria-label="Finding F-01"><div><dt>Condition</dt><dd>Scenario built on GitLab's public architecture. Control states are assumed, not observed.</dd></div><div><dt>Criteria</dt><dd>NIST SP 800-30 Rev. 1 · SLE = AV × EF · ALE = SLE × ARO</dd></div><div><dt>Effect</dt><dd>$1.996M modelled annual exposure</dd></div><div><dt>Action</dt><dd>$18K a year of controls cuts $356.9K. 12 actions, each owned.</dd></div></dl>
       <p class="cta-row"><button class="enter" type="button" data-world="risk">Step inside</button> <a class="link" href="https://github.com/mirzaworld/grc-risk-advisory">Evidence ›</a></p>
-      <p class="note">Modelled · NIST SP 800-30</p>
+      <p class="note">Modelled scenario · NIST SP 800-30</p>
     </div>
   </article>
 
@@ -162,6 +167,7 @@
         <div><b>1</b><span>lateral move, SMB</span></div>
         <div><b>13</b><span>Suricata rules, 5 evasion gaps</span></div>
       </div>
+      <dl class="finding" aria-label="Finding F-02"><div><dt>Condition</dt><dd>One lateral move over SMB inside 1,415 packets</dd></div><div><dt>Criteria</dt><dd>MITRE ATT&amp;CK T1021.002</dd></div><div><dt>Effect</dt><dd>With valid credentials it looks like routine admin traffic.</dd></div><div><dt>Action</dt><dd>13 Suricata rules written. 5 evasion gaps documented.</dd></div></dl>
       <p class="cta-row"><button class="enter" type="button" data-world="packets">Step inside</button> <a class="link" href="https://github.com/mirzaworld/network-security-assessments">Evidence ›</a></p>
     </div>
   </article>
@@ -175,6 +181,7 @@
         <div><b>&lt;1 s</b><span>code brute-forced</span></div>
         <div><b>15/16</b><span>RF &amp; Wi-Fi CTF solved</span></div>
       </div>
+      <dl class="finding" aria-label="Finding F-03"><div><dt>Condition</dt><dd>433 MHz replay: a captured code, sent again, accepted</dd></div><div><dt>Criteria</dt><dd>A static code is not authentication</dd></div><div><dt>Effect</dt><dd>Signal recovered ~9 dB below the noise. Code brute-forced in &lt;1 s.</dd></div><div><dt>Action</dt><dd>Rolling codes. 15/16 RF &amp; Wi-Fi CTF solved.</dd></div></dl>
       <p class="cta-row"><button class="enter" type="button" data-world="signals">Step inside</button> <a class="link" href="https://github.com/mirzaworld/wireless-rf-security">Evidence ›</a></p>
     </div>
   </article>
@@ -188,6 +195,7 @@
         <div><b>ACLs</b><span>denied as designed</span></div>
         <div><b>T1046</b><span>discovery, mapped</span></div>
       </div>
+      <dl class="finding" aria-label="Finding F-04"><div><dt>Condition</dt><dd>Host locked down, then attacked</dd></div><div><dt>Criteria</dt><dd>Least privilege · key-only SSH</dd></div><div><dt>Effect</dt><dd>auth.log: password logins refused. ACLs denied as designed.</dd></div><div><dt>Action</dt><dd>Discovery mapped to ATT&amp;CK T1046.</dd></div></dl>
       <p class="cta-row"><button class="enter" type="button" data-world="privilege">Step inside</button> <a class="link" href="https://github.com/mirzaworld/linux-container-security-foundations">Evidence ›</a></p>
     </div>
   </article>
@@ -231,6 +239,7 @@
     </div>
   </section>
 </main>
+<button class="skip pull-skip" type="button">Skip <kbd>Esc</kbd></button>
 
 <aside class="hud" hidden aria-live="polite">
   <p class="eyebrow hud-eyebrow"></p>
@@ -241,7 +250,8 @@
 </aside>
 
 <footer class="foot">
-  <p>© 2026 Mirza Saad Ali Baig. Real-time 3D built with Three.js; 3D models from Poly Haven (CC0). The opening film is a simulation using documentation address ranges, example domains and fictional figures.</p>
+  <details class="transcript" id="transcript"><summary>Opening film, transcript</summary><p>Simulation. A late-night news broadcast on a fictional channel, ARLOW 24. On screen: BREAKING · AI-DRIVEN ATTACKS. Warnings of faster, automated intrusions. ON THE LINE · R. Halden, former incident responder (fictional). Live · Financial District · 21:47. QUANTUM DEADLINE: 2035. The anchor: "Good evening. Security agencies are warning tonight that criminal groups are using AI to find and exploit software flaws faster than companies can patch them." A former incident responder, on the phone: "These are AI agents. They scan, they write the exploit, they move on their own. The gap between a fix and an attack used to be weeks. Now it can be hours." On the video wall behind the voices: "AI-driven attacks. Flaws found and exploited faster than they are patched." A chart titled "The patch window": before, weeks from fix to exploit; now, it can be hours. The anchor: "And with quantum computing coming, the deadline to replace today's encryption is 2035. Live pictures now from the financial district." The live shot crosses the river to a dark office tower. One floor's screens wake red; the only lit office is Mirza's. On his laptop, twelve windows log an attack across every vector: an exploited web server, AI-written phishing, a deepfake call to the help desk, password spraying, lateral movement, ransomware staging, DNS exfiltration, a command-and-control beacon, prompt injection, a stolen cloud key, a hijacked VPN session, and an encryption inventory not yet ready for quantum computing. He records the session as evidence, signs in with a hardware key, reads the alerts, isolates the hosts, adds an intrusion-prevention rule, revokes the stolen access, hashes and signs the evidence before rebuilding anything, rebuilds the server, resets the domain's Kerberos key, verifies that alerts are at zero, and maps each step to NIST CSF 2.0, SOC 2 and ISO 27001. The quantum exposure goes to the risk register. Closing words: Every breach ends up as evidence. I find the weakness, contain it, and write it up so it holds up. Now I test the controls before an attacker does.</p></details>
+  <p>© 2026 Mirza Saad Ali Baig. Real-time 3D built with Three.js; 3D models from Poly Haven (CC0). The opening film is a simulation using documentation address ranges, example domains and fictional figures; its broadcast voices are synthetic (Kokoro-82M, Apache 2.0) and its buildings come from NYC Open Data, Building Footprints (NYC OTI).</p>
 </footer>
 
 <script type="module" src="js/app.js"></script>
