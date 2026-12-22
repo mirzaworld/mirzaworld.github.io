@@ -169,14 +169,23 @@ addEventListener('click', (e) => {
   if (e.target.closest('a,button,.panel,header,.mute,.hud')) return;
   if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 8) return;
   const key = stage.pick(e.clientX, e.clientY);
-  if (key) enter(key);
+  if (WORLD_INFO[key]) enter(key); else if (key) sealed(key);
 });
+// A case with no world (05, privileged): no dive. Bring its card to the middle and light its caption a moment.
+let sealedTimer = 0;
+function sealed(key) {
+  const art = document.getElementById('case-' + key), cap = art?.querySelector('.sealed'); if (!art) return;
+  const r = art.getBoundingClientRect();
+  if (r.top > innerHeight * 0.5 || r.bottom < innerHeight * 0.5) art.scrollIntoView({ block: 'center', behavior: reduced ? 'instant' : 'smooth' });
+  if (!cap) return;
+  clearTimeout(sealedTimer); cap.classList.add('flash'); sealedTimer = setTimeout(() => cap.classList.remove('flash'), reduced ? 1600 : 1400);
+}
 let hoverRaf = 0;
 addEventListener('pointermove', (e) => {
   if (!stage || inside || e.pointerType !== 'mouse' || hoverRaf) return;
   hoverRaf = requestAnimationFrame(() => {
     hoverRaf = 0;
-    const over = !e.target.closest('a,button,.panel,header') && stage.pick(e.clientX, e.clientY);
+    const k = !e.target.closest('a,button,.panel,header') && stage.pick(e.clientX, e.clientY), over = !!(k && WORLD_INFO[k]);
     canvas.style.cursor = over ? 'pointer' : '';
     document.documentElement.style.cursor = over ? 'pointer' : '';
   });

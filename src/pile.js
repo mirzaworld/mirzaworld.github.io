@@ -181,7 +181,7 @@ export function createPile({ scene, TOP, small, reduced, blockers }) {
     if (!reduced && !filedOn) {
       if (active === 'brief' && t > 0.4) sectionReached('brief', t, false);
       else if (SEQ.includes(active) && active !== 'brief') sectionReached(active, t, false);
-      else if (['signals', 'privilege', 'person', 'person2', 'final'].includes(active)) sectionReached('packets', t, true);
+      else if (['signals', 'privilege', 'regulatory', 'person', 'person2', 'final'].includes(active)) sectionReached('packets', t, true);
       if (queue.length && !SEQ.includes(active)) { while (queue.length) { queue.shift(); place(); released++; } }   // never toss into a later shot
       if (queue.length && t >= nextAt) { queue.shift(); toss(); released++; nextAt = t + GAP + r() * 0.25; }
       if (dt > 0) world.step(1 / 120, dt, 8);

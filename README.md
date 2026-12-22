@@ -9,7 +9,7 @@ Portfolio site of **Mirza Saad Ali Baig**: Governance, Risk & Compliance and Sec
 A short film in a browser, then the evidence behind it.
 
 - **Cold open, "Zero-Week".** A simulated news broadcast, a live shot of Lower Manhattan, then an incident worked through NIST SP 800-61 on a laptop. It plays once per session, skips with Esc, and never plays under reduced motion.
-- **The film.** A real-time Three.js scene directed by scroll: a lawyer's office at night, with an evidence board, a laptop whose screen follows the story, the Equifax breach, four case files joined by red string, and a closing frame. It uses soft shadow maps, ACES tone mapping, bloom and depth of field.
+- **The film.** A real-time Three.js scene directed by scroll: a lawyer's office at night, with an evidence board, a laptop whose screen follows the story, the Equifax breach, five case files joined by red string, and a closing frame. It uses soft shadow maps, ACES tone mapping, bloom and depth of field.
 - **The evidence.** Every case links to a public repository of original work.
 
 ## Engineering notes

@@ -31,19 +31,20 @@ const WALL = -1.85;           // back wall z
 const BOARD = { x: 0, y: 1.55, z: WALL + 0.03, w: 2.4, h: 1.2 };
 const bz = BOARD.z + 0.035;   // front face of the cork
 const BU = (u, v, z = 0) => V(u - BOARD.w / 2, 0.95 + v, bz + z);
-const ROWS = [0.95, 0.69, 0.43, 0.17];
-const KEYS = ['risk', 'packets', 'signals', 'privilege'];
+const ROWS = [1.03, 0.81, 0.59, 0.37, 0.15];   // five rows at 0.22 m (film_script_v6_case05 §1)
+const KEYS = ['risk', 'packets', 'signals', 'privilege', 'regulatory'];
 // Exhibits (left) and findings (right): image aspect h/w is fixed so pins and strings are placed exactly.
 const EXH = [
   { src: 'gitlab-defense-in-depth-topology', ar: 390 / 768, tag: 'topology' },
   { src: 'suricata-rules-loaded-log', ar: 566 / 768, tag: 'Suricata log' },
   { src: 'dsss-baseline-below-noise', ar: 356 / 691, tag: 'RF baseline' },
   { src: 'nmap-syn-scan', ar: 528 / 768, tag: 'nmap scan' },
+  { sealed: true, w: 0.229, h: 0.162, tag: 'privileged · withheld' },   // privileged: a sealed C5 envelope, nothing loaded
 ];
 const F_W = 0.297, F_H = 0.21, F_U = 2.08, EX_U = 0.78, REPORT = { u: 0.22, v: 0.905, w: 0.21, h: 0.297 };
 const NODES = { equifax: BU(REPORT.u, REPORT.v) };
 KEYS.forEach((k, i) => { NODES[k] = BU((EX_U + F_U) / 2, ROWS[i]); });
-const SCENES = ['brief', 'brief2', 'hinge', 'hinge2', 'risk', 'packets', 'signals', 'privilege', 'person', 'person2', 'final'];
+const SCENES = ['brief', 'brief2', 'hinge', 'hinge2', 'risk', 'packets', 'signals', 'privilege', 'regulatory', 'person', 'person2', 'final'];
 
 // Board framing: place a board rectangle in the part of the frame the text panel leaves free.
 // Desktop: the panel sits bottom-left, so a tall subject rides at 66% across. Phones: the upper half.
@@ -64,7 +65,8 @@ function fitBoard(cam, cx, cy, w, h, fillH, clear = true) {
   const ly = desk ? (clear ? cy : cy - 0.08 * H) : cy - (0.5 - pb.c) * H;
   return [V(lx, ly, bz + d), V(lx, ly, bz)];
 }
-const exRect = (i) => { const e = EXH[i], iw = Math.min(0.228, 0.15 / e.ar); return [EX_U - BOARD.w / 2, 0.95 + ROWS[i], iw + 0.012, iw * e.ar + 0.012]; };
+const exRect = (i) => { const e = EXH[i]; if (e.sealed) return [EX_U - BOARD.w / 2, 0.95 + ROWS[i] + 0.017, 0.241, 0.212];   // envelope, clip and sticker
+  const iw = Math.min(0.228, 0.15 / e.ar); return [EX_U - BOARD.w / 2, 0.95 + ROWS[i], iw + 0.012, iw * e.ar + 0.012]; };
 const fRect = (i) => [F_U - BOARD.w / 2, 0.95 + ROWS[i], F_W, F_H];
 const rowRect = (i) => [(EX_U - 0.13 + F_U + F_W / 2) / 2 - BOARD.w / 2, 0.95 + ROWS[i], F_U + F_W / 2 - EX_U + 0.13 + 0.04, 0.27];
 const repRect = () => [REPORT.u - BOARD.w / 2, 0.95 + REPORT.v + 0.01, REPORT.w, REPORT.h + 0.02];
@@ -99,12 +101,12 @@ const SHOTS = {
   brief:     { a: [V(2.3, 1.45, 2.9), V(0, 1.0, -0.4)], b: [V(1.25, 1.25, 1.9), V(0.05, 0.98, -0.2)], str: 0, spot: 'all', screen: 'idle' },
   brief2:    { a: [V(-0.9, 1.08, 0.75), V(-0.35, 0.86, 0.05)], b: [V(0.95, 1.06, 0.6), V(-0.12, 0.9, -0.2)], str: 0, spot: 'all', screen: 'idle' },
   hinge:     { a: (c) => fitBoard(c, ...repRect(), 0.5), b: (c) => fitBoard(c, ...repRect(), 0.8), str: 0, spot: 'equifax', screen: 'alert', board: true },
-  hinge2:    { a: (c) => { const [p, l] = fitBoard(c, -0.75, 1.62, 0.8, 0.5, 0.6); return [p, l]; }, b: WHOLE, str: 0, spot: 'all', screen: 'alert', board: true },
-  risk: caseShot(0), packets: caseShot(1), signals: caseShot(2), privilege: caseShot(3),
-  person:    { a: WHOLE, b: [V(0, 1.6, 1.9), V(0, 1.42, WALL)], str: 4, spot: 'all', screen: 'case' },
-  person2:   { a: shelfAt(1.9, 0.3), b: shelfAt(1.15, 0.12), str: 4, spot: 'all', screen: 'final' },
+  hinge2:    { a: (c) => { const [p, l] = fitBoard(c, -0.75, 1.69, 0.8, 0.5, 0.6); return [p, l]; }, b: WHOLE, str: 0, spot: 'all', screen: 'alert', board: true },
+  risk: caseShot(0), packets: caseShot(1), signals: caseShot(2), privilege: caseShot(3), regulatory: caseShot(4),
+  person:    { a: WHOLE, b: [V(0, 1.6, 1.9), V(0, 1.42, WALL)], str: 5, spot: 'all', screen: 'case' },
+  person2:   { a: shelfAt(1.9, 0.3), b: shelfAt(1.15, 0.12), str: 5, spot: 'all', screen: 'final' },
   // Final: the room, then the laptop's prompt with the fax beside it (at 0.8), then a short truck onto the fax: MEMORY RX.
-  final:     { a: WHOLE, m: [V(1.05, 1.5, 2.0), V(0.7, 0.92, -0.3)], mIn: 0.6, mAt: 0.8, b: (c) => (c.aspect < 0.8 ? phoneAt(c, V(1.39, 0.85, -0.52), V(-0.15, 0.8, 0.6), 0.2) : [V(1.16, 1.22, 0.02), V(1.37, 0.83, -0.56)]), str: 4, spot: 'all', screen: 'final' },
+  final:     { a: WHOLE, m: [V(1.05, 1.5, 2.0), V(0.7, 0.92, -0.3)], mIn: 0.6, mAt: 0.8, b: (c) => (c.aspect < 0.8 ? phoneAt(c, V(1.39, 0.85, -0.52), V(-0.15, 0.8, 0.6), 0.2) : [V(1.16, 1.22, 0.02), V(1.37, 0.83, -0.56)]), str: 5, spot: 'all', screen: 'final' },
 };
 const shotKey = (s, ab, cam) => (typeof s[ab] === 'function' ? s[ab](cam) : s[ab]);
 
@@ -139,6 +141,7 @@ const FINDINGS = [
   ['F-02 · DETECTION', 'EX. 2 Suricata log', [['Condition', 'One lateral move over SMB inside 1,415 packets'], ['Criteria', 'MITRE ATT&CK T1021.002'], ['Effect', 'With valid credentials it looks like routine admin traffic.'], ['Action', '13 Suricata rules written. 5 evasion gaps documented.']]],
   ['F-03 · WIRELESS', 'EX. 3 RF baseline', [['Condition', '433 MHz replay: a captured code, sent again, accepted'], ['Criteria', 'A static code is not authentication'], ['Effect', 'Signal recovered ~9 dB below the noise. Code brute-forced in <1 s.'], ['Action', 'Rolling codes. 15/16 RF & Wi-Fi CTF solved.']]],
   ['F-04 · HARDENING', 'EX. 4 nmap scan', [['Condition', 'Host locked down, then attacked'], ['Criteria', 'Least privilege · key-only SSH'], ['Effect', 'auth.log: password logins refused. ACLs denied as designed.'], ['Action', 'Discovery mapped to ATT&CK T1046.']]],
+  ['F-05 · REGULATORY', 'EX. 5 privileged · withheld', [['Condition', 'A revenue authority issued a show-cause notice with an adverse'], ['', 'finding already recorded against the client.'], ['Criteria', 'Sales Tax Act 1990, ss. 33 and 34 ·'], ['', 'Income Tax Ordinance, 2001 ·'], ['', 'statutory response deadline'], ['Effect', 'The finding stood unless it could be answered on the record,'], ['', 'in full, within the statutory window.'], ['Action', 'Built the evidence file, mapped each assertion to the controlling'], ['', 'provision, documented the chain of custody for every record, and'], ['', 'filed on time. The assessment was withdrawn in full.']]],
 ];
 function findingPaint(f) {
   const [title, ref, rows] = f;
@@ -158,7 +161,7 @@ function findingPaint(f) {
     g.fillStyle = '#6b6b70'; g.font = `600 ${fs}px ${MONO}`; g.fillText('Exhibit', m, y); g.font = `400 ${fs}px ${MONO}`; g.fillText(ref.replace(/^EX\. /, 'EX. '), m + col, y);
     g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(m, h - m - 34, w - 2 * m, 2);
     g.fillStyle = '#8a8a90'; g.font = `400 22px ${MONO}`; g.fillText('CONDITION · CRITERIA · EFFECT · ACTION', m, h - m);
-    g.textAlign = 'right'; g.fillText(title.slice(0, 4) + ' / 4', w - m, h - m); g.textAlign = 'left';
+    g.textAlign = 'right'; g.fillText(title.slice(0, 4) + ' / ' + FINDINGS.length, w - m, h - m); g.textAlign = 'left';
   };
 }
 // The precedent: his after-action report on Equifax, open at the page the hinge macro reads.
@@ -193,15 +196,15 @@ function clippingPaint(g, w, h) {
   g.globalAlpha = 0.14; g.fillStyle = '#000'; for (let x = 36; x < w - 36; x += 6) g.fillRect(x, 820, 3, 90); g.globalAlpha = 1;
 }
 // Label tape, embossed: white raised letters on black 12 mm tape.
-function tapePaint(g, w, h) {
+const TAPE_FONT = `700 50px "Arial Narrow", "Helvetica Neue", Arial, sans-serif`;
+const tapePaint = (txt) => (g, w, h) => {
   g.fillStyle = '#121214'; g.fillRect(0, 0, w, h);
   g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(0, 4, w, 3);
-  g.font = `700 50px "Arial Narrow", "Helvetica Neue", Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-  const txt = 'CONDITION · CRITERIA · EFFECT · ACTION';
+  g.font = TAPE_FONT; g.textAlign = 'center'; g.textBaseline = 'middle';
   if ('letterSpacing' in g) g.letterSpacing = '6px';
   g.fillStyle = 'rgba(0,0,0,.7)'; g.fillText(txt, w / 2 + 2, h / 2 + 3);
   g.fillStyle = '#eceae4'; g.fillText(txt, w / 2, h / 2 + 1);
-}
+};
 function stickerPaint(n) {
   return (g, w, h) => {
     g.fillStyle = '#f0cf2e'; g.fillRect(0, 0, w, h);
@@ -209,6 +212,20 @@ function stickerPaint(n) {
     g.fillStyle = '#1a1a1a'; g.font = `700 22px ${MONO}`; g.textAlign = 'center'; g.fillText('EXHIBIT', w / 2, 46);
     g.font = '800 74px Georgia, serif'; g.fillText(String(n), w / 2, 128);
   };
+}
+// EX.5, privileged: a closed buff C5 envelope at 6.67 px/mm (the tape's density). Flap, a plain paper seal strip and
+// the board's own label tape. Nothing else: no names, numbers, seals or letterhead (film_script_v6_case05 §2).
+function envelopePaint(g, w, h) {
+  const mm = w / 229;
+  g.fillStyle = '#cdb27c'; g.fillRect(0, 0, w, h); speckle(g, w, h, 12600, ['#bfa36d', '#d8bf8c', '#b8995f', '#c7ab73'], 1.6);
+  g.fillStyle = 'rgba(0,0,0,.03)'; g.fillRect(0, 0, w, 38 * mm);
+  const sh = g.createLinearGradient(0, 38 * mm, 0, 38 * mm + 6); sh.addColorStop(0, 'rgba(0,0,0,.12)'); sh.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = sh; g.fillRect(0, 38 * mm, w, 6); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, 38 * mm - 1, w, 2);
+  g.fillStyle = '#e8e3d4'; g.fillRect(w / 2 - 15 * mm, 30 * mm, 30 * mm, 20 * mm);
+  const txt = 'PRIVILEGED · WITHHELD';
+  g.font = TAPE_FONT; if ('letterSpacing' in g) g.letterSpacing = '6px';
+  const tw = Math.ceil(g.measureText(txt).width + 24 * mm), th = 12 * mm;
+  g.save(); g.translate((w - tw) / 2, 95 * mm - th / 2); tapePaint(txt)(g, tw, th); g.restore();
 }
 // Old pin holes and a torn corner: someone used this board before.
 function holesPaint(g, w, h) {
@@ -342,12 +359,36 @@ export function createStage(canvas, { reduced }) {
     pin(pinP); rec.pin = pinP;
     return pinP;
   }
+  // EX.5: the sealed envelope, held by a bulldog clip like the precedent report (nothing pierces it); the pin goes
+  // through the clip's wire loop. Static: it is the one exhibit the draught does not move.
+  const sealedHits = [];
+  function sealedExhibit(i) {
+    const e = EXH[i], c = V(EX_U - BOARD.w / 2, 0.95 + ROWS[i], bz), top = e.h / 2;
+    const pinP = V(c.x, c.y + top + 0.0215, bz);
+    const g = new THREE.Group(); g.position.set(pinP.x, pinP.y, bz); g.rotation.z = -0.006; board.add(g);
+    const oy = -(top + 0.0215);   // envelope centre, relative to the pin
+    const env = new THREE.Mesh(new THREE.PlaneGeometry(e.w, e.h), new THREE.MeshStandardMaterial({ map: canvasTex(1528, 1080, envelopePaint), roughness: 0.9 }));
+    env.position.set(0, oy, 0.004); env.castShadow = env.receiveShadow = true; g.add(env); sealedHits.push({ key: KEYS[i], mesh: env });
+    const steel = [], wire = [], cy = oy + top;
+    const jaw = new THREE.BoxGeometry(0.076, 0.03, 0.006); jaw.translate(0, cy - 0.011, 0.0085); steel.push(jaw);
+    const lip = new THREE.BoxGeometry(0.076, 0.006, 0.012); lip.translate(0, cy + 0.003, 0.007); steel.push(lip);
+    for (const sx of [-1, 1]) wire.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(sx * 0.03, cy + 0.004, 0.012), V(sx * 0.032, cy + 0.03, 0.016), V(sx * 0.02, cy + 0.042, 0.013)]), 10, 0.0011, 5));
+    const bar = new THREE.CylinderGeometry(0.0011, 0.0011, 0.04, 5); bar.rotateZ(Math.PI / 2); bar.translate(0, cy + 0.042, 0.013); wire.push(bar);
+    for (const gg of [...steel, ...wire]) gg.deleteAttribute('uv');
+    const sm = new THREE.Mesh(mergeGeometries(steel.map((x) => x.toNonIndexed())), new THREE.MeshStandardMaterial({ color: 0x0d0d0f, roughness: 0.35, metalness: 0.8 }));
+    const wm = new THREE.Mesh(mergeGeometries(wire.map((x) => x.toNonIndexed())), new THREE.MeshStandardMaterial({ color: 0xb9bcc0, roughness: 0.3, metalness: 1 }));
+    sm.castShadow = wm.castShadow = true; g.add(sm, wm);
+    const st = new THREE.Mesh(new THREE.PlaneGeometry(0.045, 0.022), new THREE.MeshStandardMaterial({ map: canvasTex(360, 176, stickerPaint(i + 1)), roughness: 0.6 }));
+    st.position.set(e.w / 2 - 0.0145, oy - top + 0.003, 0.0052); st.rotation.z = -0.03; g.add(st);
+    pin(pinP);
+    return pinP;
+  }
   // Finding sheets: two pins along the top, the string's 12 mm in from the top-left corner.
   const cardMeshes = [], fPaint = [];
   function finding(i) {
     const [cx, cy] = fRect(i), paint = findingPaint(FINDINGS[i]);
     const tex = canvasTex(1782, 1260, paint); tex.anisotropy = 8; fPaint.push([tex, paint]);
-    const m = sheet(tex, F_W, F_H, V(cx, cy, 0), [-0.006, 0.004, -0.003, 0.007][i], 0.004);
+    const m = sheet(tex, F_W, F_H, V(cx, cy, 0), [-0.006, 0.004, -0.003, 0.007, -0.005][i], 0.004);
     cardMeshes.push({ key: KEYS[i], mesh: m });
     const sp = V(cx - F_W / 2 + 0.012, cy + F_H / 2 - 0.012, bz); pin(sp); pin(V(cx + F_W / 2 - 0.012, cy + F_H / 2 - 0.012, bz));
     return sp;
@@ -374,8 +415,8 @@ export function createStage(canvas, { reduced }) {
   { const c = BU(0.24, 0.5), rot = -0.026; sheet(canvasTex(640, 960, clippingPaint), 0.16, 0.24, c, rot, 0.003);
     for (const sx of [-1, 1]) pin(V(c.x + sx * 0.072 * Math.cos(rot) - 0.112 * Math.sin(rot), c.y + 0.112 * Math.cos(rot) + sx * 0.072 * Math.sin(rot), bz)); }
   sheet(canvasTex(500, 400, holesPaint), 0.10, 0.08, BU(0.24, 0.2), 0, 0.0008, { transparent: true, depthWrite: false });
-  { const tp = sheet(canvasTex(2400, 80, tapePaint), 0.36, 0.012, BU(2.08, 1.15), 0.004, 0.0018); tp.material.roughness = 0.4; }
-  const exPins = KEYS.map((_, i) => exhibit(i)), fPins = KEYS.map((_, i) => finding(i));
+  { const tp = sheet(canvasTex(2400, 80, tapePaint('CONDITION · CRITERIA · EFFECT · ACTION')), 0.36, 0.012, BU(2.08, 1.15), 0.004, 0.0018); tp.material.roughness = 0.4; }
+  const exPins = KEYS.map((_, i) => (EXH[i].sealed ? sealedExhibit(i) : exhibit(i))), fPins = KEYS.map((_, i) => finding(i));
   // Real fonts, once loaded, for the typed sheets (first paint used the fallback).
   document.fonts?.load(`400 25px "Plex Mono"`).then(() => { for (const [tex, paint] of fPaint) { const g = tex.image.getContext('2d'); paint(g, tex.image.width, tex.image.height); tex.needsUpdate = true; } }).catch(() => {});
   {
@@ -388,7 +429,7 @@ export function createStage(canvas, { reduced }) {
     pinList.forEach((p, i) => { m4.makeTranslation(p.x, p.y, bz); hm.setMatrixAt(i, m4); sm.setMatrixAt(i, m4); });
     hm.castShadow = sm.castShadow = true; board.add(hm, sm);
   }
-  // Red string: four parallel spans, EX.n pin -> F-0n pin, wrapped round each shaft just under the head,
+  // Red string: five parallel spans, EX.n pin -> F-0n pin, wrapped round each shaft just under the head,
   // a catenary between (sag 0.015 L + 0.002), tube r 0.7 mm. Each span fades in whole, never ends in mid-air.
   const strParts = [];
   KEYS.forEach((_, i) => {
@@ -1030,7 +1071,7 @@ export function createStage(canvas, { reduced }) {
   function cancelOpening() { if (!op) return; endOpening(); snap(); camera.fov = baseFov; camera.updateProjectionMatrix(); }
   const compiled = new Set(), warmRT = new THREE.WebGLRenderTarget(64, 36);
   function prefetch(key) {
-    if (!NODES[key]) return;
+    if (!EVID[key]) return;   // worlds only: the sealed case has none
     if (compiled.has(key)) return; compiled.add(key);
     // Build, compile and draw each world once, off screen and in idle time, so the dive never waits on it.
     const idle = window.requestIdleCallback || ((f) => setTimeout(f, 200));
@@ -1065,6 +1106,8 @@ export function createStage(canvas, { reduced }) {
     ndc.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
     const h = ray.intersectObjects(hitCards, false)[0];
     if (h) return cardMeshes.find((c) => c.mesh === h.object).key;
+    const hs = ray.intersectObjects(sealedHits.map((c) => c.mesh), false)[0];
+    if (hs) return sealedHits.find((c) => c.mesh === hs.object).key;
     const pimgs = photos.filter((p) => p.img && Object.values(EVID).includes(p.src));
     const hp = ray.intersectObjects(pimgs.map((p) => p.img), false)[0];
     if (!hp) return null;
