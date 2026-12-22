@@ -16,7 +16,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const VOICE = {
   anchor1: { dur: 7.6, text: 'Good evening. Security agencies warn AI is helping attackers exploit flaws faster than companies can patch.' },
   guest: { dur: 8.2, video: true, who: 'R. Halden', text: 'These are AI agents. They scan, they write the exploit. A fix used to buy you weeks. Now it can be hours.' },
-  anchor2: { dur: 7.0, text: "Quantum computing puts a deadline on today's encryption: 2035. Live now, the financial district." },
+  anchor2: { dur: 7.0, text: 'Quantum computing puts a deadline on today’s encryption: 2035. Live now, the financial district.' },
 };
 
 // ---------- The storm: twelve hero windows, one attack vector each, then the flood (film_script_v5 §3.1) ----------
