@@ -1,6 +1,6 @@
 # mirzaworld.github.io
 
-Portfolio site of **Mirza Saad Ali Baig**: Governance, Risk & Compliance, Security Risk Assessment, AI Governance & Data Privacy.
+Portfolio site of **Mirza Saad Ali Baig**: Governance, Risk & Compliance and Security Risk Assessment.
 
 **Live:** https://mirzaworld.github.io
 
@@ -8,11 +8,7 @@ Portfolio site of **Mirza Saad Ali Baig**: Governance, Risk & Compliance, Securi
 
 A short film in a browser, then the evidence behind it.
 
-- **Cold open, "Chain of Custody".** About forty seconds, with optional sound synthesised live in the browser (Web Audio, no audio files).
-  - **The breach.** Binary rain runs inside a macOS-style terminal until one red bit corrupts it.
-  - **The flood.** Close to a hundred attack windows open over each other. They start with current AI and banking attacks: prompt injection against a banking assistant, a deepfake CFO call, voice-clone fraud and MFA fatigue. Then come classic ATT&CK techniques. Each window is labelled with its MITRE ATT&CK, MITRE ATLAS or OWASP LLM Top 10 ID.
-  - **The response.** The analyst logs in and works the incident through the NIST SP 800-61 lifecycle: preparation, detection and analysis, containment, eradication and recovery, and post-incident activity.
-  - **Controls.** It plays once per session, can be skipped with Esc, and never plays when the system asks for reduced motion.
+- **Cold open, "Zero-Week".** A simulated news broadcast, a live shot of Lower Manhattan, then an incident worked through NIST SP 800-61 on a laptop. It plays once per session, skips with Esc, and never plays under reduced motion.
 - **The film.** A real-time Three.js scene directed by scroll: a lawyer's office at night, with an evidence board, a laptop whose screen follows the story, the Equifax breach, four case files joined by red string, and a closing frame. It uses soft shadow maps, ACES tone mapping, bloom and depth of field.
 - **The evidence.** Every case links to a public repository of original work.
 
