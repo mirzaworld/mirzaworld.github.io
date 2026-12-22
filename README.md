@@ -24,11 +24,11 @@ A short film in a browser, then the evidence behind it.
 
 ## Build
 
-The source is in `src/`; `js/app.js` is the bundle.
+The source is in `src/`. `js/app.js` is the page script (about 1 KB); `js/film.js` holds the film and Three.js and loads only on the root URL. `https://mirzaworld.github.io/#cases` opens the case files as a plain document: no film, no WebGL, no audio, no models.
 
 ```sh
 npm i three@0.187.0 esbuild@0.25.0
-npx esbuild src/main.js --bundle --minify --format=esm --target=es2020 --legal-comments=eof --outfile=js/app.js
+npx esbuild src/main.js --bundle --minify --format=esm --target=es2020 --legal-comments=eof --splitting --outdir=js '--entry-names=app' '--chunk-names=[name]'
 ```
 
 ## Credits

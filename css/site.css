@@ -24,6 +24,14 @@ a:hover { text-decoration: underline; text-underline-offset: 3px; }
 body.stage-on #stage { opacity: 1; }
 .vignette { position: fixed; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(ellipse at 60% 45%, transparent 60%, rgba(0,0,0,.35) 100%); }
 body.no-webgl #stage { display: none; }
+/* Document mode: the #cases link (CV, LinkedIn) and browsers without WebGL. Nothing behind the cards, so they stack
+   as a page and carry their finding text; the film, the 3D office and "Step inside" never load. */
+.lite #stage, .lite .vignette, .lite .intro, .lite .enter, .lite .hint-touch, body.no-webgl .enter, body.no-webgl .hint-touch { display: none; }
+.lite .panel { opacity: 1; transform: none; }
+.lite .act, body.no-webgl .act { min-height: auto; }
+.lite .act:not(#brief), body.no-webgl .act:not(#brief) { padding-top: 24px; padding-bottom: 24px; }
+.lite .act > .panel, body.no-webgl .act > .panel { position: static; }
+.lite .finding, body.no-webgl .finding { display: block; }
 
 /* Chrome: translucent bar */
 .chrome { position: fixed; top: 0; left: 0; right: 0; z-index: 30; height: 48px; display: flex; justify-content: space-between; align-items: center; padding: 0 clamp(18px, 4vw, 44px); font: 400 13px/1 var(--sans); background: rgba(22,22,23,.72); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid rgba(255,255,255,.06); }
@@ -227,7 +235,7 @@ p { margin: 0 0 16px; }
   .act { padding: 90px 12px 12px; }
   .panel, .panel.wide { width: 100%; padding: 22px; border-radius: 22px; }
   .act > .panel { bottom: 12px; }
-  .cases-head { margin: 0 12px; }
+  .cases-head { margin: 0 12px; max-width: calc(100% - 24px); }
   .skill-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .case { min-height: 120vh; }
   h1, h2 { font-size: 24px; }
