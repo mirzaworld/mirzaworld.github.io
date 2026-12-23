@@ -219,8 +219,8 @@ p { margin: 0 0 16px; }
 .btn:hover { text-decoration: none; background: #fff; }
 .link { display: inline-block; padding: 10px 0; font-size: 15px; color: #6cb6ff; }
 /* Case 05 is privileged: where the others link "Evidence ›", a plain caption says why there is nothing to open. */
-.sealed { display: inline-block; padding: 10px 0; font-size: 15px; color: #8e8e93; transition: color .4s; }
-.sealed.flash { color: #f5f5f7; transition: color .2s; }
+.sealed { display: inline-block; padding: 10px 0; font-size: 15px; color: #8e8e93; }
+.hud-ev[hidden], .hud-sealed[hidden] { display: none !important; }
 .cases-head { position: relative; z-index: 2; margin: 0 48px; }
 .skill-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px 28px; }
 .skill-grid ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; color: #c7c7cc; font-size: 15px; line-height: 1.4; }
@@ -262,7 +262,6 @@ p { margin: 0 0 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .sealed, .sealed.flash { transition: none; }
   .panel { opacity: 1; transform: none; transition: none; }
   #stage, .intro { transition: none; }
 }

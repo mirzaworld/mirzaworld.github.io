@@ -11,7 +11,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { createWorlds } from './worlds.js';
+import { createWorlds, WORLD_ORDER } from './worlds.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fovFor, skyline, screen as kitScreen, wobble, canvasTex as kTex, rig } from './kit.js';
 import { createPile } from './pile.js';
@@ -361,15 +361,10 @@ export function createStage(canvas, { reduced }) {
   }
   // EX.5: the sealed envelope, held by a bulldog clip like the precedent report (nothing pierces it); the pin goes
   // through the clip's wire loop. Static: it is the one exhibit the draught does not move.
-  const sealedHits = [];
-  function sealedExhibit(i) {
-    const e = EXH[i], c = V(EX_U - BOARD.w / 2, 0.95 + ROWS[i], bz), top = e.h / 2;
-    const pinP = V(c.x, c.y + top + 0.0215, bz);
-    const g = new THREE.Group(); g.position.set(pinP.x, pinP.y, bz); g.rotation.z = -0.006; board.add(g);
-    const oy = -(top + 0.0215);   // envelope centre, relative to the pin
-    const env = new THREE.Mesh(new THREE.PlaneGeometry(e.w, e.h), new THREE.MeshStandardMaterial({ map: canvasTex(1528, 1080, envelopePaint), roughness: 0.9 }));
-    env.position.set(0, oy, 0.004); env.castShadow = env.receiveShadow = true; g.add(env); sealedHits.push({ key: KEYS[i], mesh: env });
-    const steel = [], wire = [], cy = oy + top;
+  const sealedHits = [], sealedWin = new THREE.Object3D(); let envTex = null;   // painted in sealedExhibit, in its old place in the random sequence
+  // A black bulldog clip gripping at y = 0 (its jaw 4.5 mm proud of a sheet at z 0.004): steel and wire, two meshes.
+  function bulldogClip() {
+    const steel = [], wire = [], cy = 0;
     const jaw = new THREE.BoxGeometry(0.076, 0.03, 0.006); jaw.translate(0, cy - 0.011, 0.0085); steel.push(jaw);
     const lip = new THREE.BoxGeometry(0.076, 0.006, 0.012); lip.translate(0, cy + 0.003, 0.007); steel.push(lip);
     for (const sx of [-1, 1]) wire.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(sx * 0.03, cy + 0.004, 0.012), V(sx * 0.032, cy + 0.03, 0.016), V(sx * 0.02, cy + 0.042, 0.013)]), 10, 0.0011, 5));
@@ -377,7 +372,18 @@ export function createStage(canvas, { reduced }) {
     for (const gg of [...steel, ...wire]) gg.deleteAttribute('uv');
     const sm = new THREE.Mesh(mergeGeometries(steel.map((x) => x.toNonIndexed())), new THREE.MeshStandardMaterial({ color: 0x0d0d0f, roughness: 0.35, metalness: 0.8 }));
     const wm = new THREE.Mesh(mergeGeometries(wire.map((x) => x.toNonIndexed())), new THREE.MeshStandardMaterial({ color: 0xb9bcc0, roughness: 0.3, metalness: 1 }));
-    sm.castShadow = wm.castShadow = true; g.add(sm, wm);
+    sm.castShadow = wm.castShadow = true; const cg = new THREE.Group(); cg.add(sm, wm); return cg;
+  }
+  function sealedExhibit(i) {
+    const e = EXH[i], c = V(EX_U - BOARD.w / 2, 0.95 + ROWS[i], bz), top = e.h / 2;
+    const pinP = V(c.x, c.y + top + 0.0215, bz);
+    const g = new THREE.Group(); g.position.set(pinP.x, pinP.y, bz); g.rotation.z = -0.006; board.add(g);
+    const oy = -(top + 0.0215);   // envelope centre, relative to the pin
+    const env = new THREE.Mesh(new THREE.PlaneGeometry(e.w, e.h), new THREE.MeshStandardMaterial({ map: (envTex = canvasTex(1528, 1080, envelopePaint)), roughness: 0.9 }));
+    env.position.set(0, oy, 0.004); env.castShadow = env.receiveShadow = true; g.add(env); sealedHits.push({ key: KEYS[i], mesh: env });
+    // The match window for the dive (film_script_v7 §4): 183 x 130 mm, 3 mm above the envelope's centre, sticker out of frame.
+    sealedWin.position.set(0, oy + 0.003, 0.0041); sealedWin.userData.rect = [0.1832, 0.1296]; g.add(sealedWin);
+    const clip = bulldogClip(); clip.position.y = oy + top; g.add(clip);
     const st = new THREE.Mesh(new THREE.PlaneGeometry(0.045, 0.022), new THREE.MeshStandardMaterial({ map: canvasTex(360, 176, stickerPaint(i + 1)), roughness: 0.6 }));
     st.position.set(e.w / 2 - 0.0145, oy - top + 0.003, 0.0052); st.rotation.z = -0.03; g.add(st);
     pin(pinP);
@@ -898,11 +904,11 @@ export function createStage(canvas, { reduced }) {
   }
 
   // ---------- Case worlds (film_script_v3 §E1): photo -> the same image on a screen -> pull back ----------
-  const getWorld = createWorlds(scene.environment, small);
+  const getWorld = createWorlds(scene.environment, small, { envelope: envTex, clip: bulldogClip });
   const worldCam = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.02, 600);
   let world = null, worldT = 0, dive = null, rewind = null;
   const baseFov = camera.fov;
-  const EVID = { risk: 'gitlab-defense-in-depth-topology', packets: 'suricata-rules-loaded-log', signals: 'dsss-baseline-below-noise', privilege: 'nmap-syn-scan' };
+  const EVID = { risk: 'gitlab-defense-in-depth-topology', packets: 'suricata-rules-loaded-log', signals: 'dsss-baseline-below-noise', privilege: 'nmap-syn-scan', regulatory: 'sealed' };
   // Crossfade layer: a snapshot of the last frame, faded out over 250 ms while the next one plays underneath.
   const xf = document.createElement('canvas'); xf.className = 'xfade'; xf.setAttribute('aria-hidden', 'true'); document.body.appendChild(xf);
   function snapshot() {
@@ -913,13 +919,18 @@ export function createStage(canvas, { reduced }) {
     requestAnimationFrame(() => requestAnimationFrame(() => { xf.style.transition = 'opacity .25s linear'; xf.style.opacity = '0'; }));
   }
   // Square on to a card's evidence photo, close enough that its image area covers the frame (100 mm).
+  // The sealed case: the same move onto the envelope's match window (film_script_v7 §4).
   function photoPose(key) {
-    const rec = photos.find((p) => p.src === EVID[key]); if (!rec || !rec.img) return null;
-    rec.g.rotation.z = rec.rot; rec.g.updateWorldMatrix(true, true);
-    const c = rec.img.getWorldPosition(new THREE.Vector3());
+    let c, w, hh, rot;
+    if (EVID[key] === 'sealed') { sealedWin.updateWorldMatrix(true, false); c = sealedWin.getWorldPosition(new THREE.Vector3()); [w, hh] = sealedWin.userData.rect; rot = -0.006; }
+    else {
+      const rec = photos.find((p) => p.src === EVID[key]); if (!rec || !rec.img) return null;
+      rec.g.rotation.z = rec.rot; rec.g.updateWorldMatrix(true, true);
+      c = rec.img.getWorldPosition(new THREE.Vector3()); w = rec.w; hh = rec.h; rot = rec.rot;
+    }
     const fov = fovFor(100, camera.aspect), v = (fov * Math.PI) / 360, h = Math.atan(Math.tan(v) * camera.aspect);
-    const d = Math.min(rec.w / 2 / Math.tan(h), rec.h / 2 / Math.tan(v));
-    return { pos: c.clone().add(V(0, 0, d)), look: c, fov, up: V(-Math.sin(rec.rot), Math.cos(rec.rot), 0) };
+    const d = Math.min(w / 2 / Math.tan(h), hh / 2 / Math.tan(v));
+    return { pos: c.clone().add(V(0, 0, d)), look: c, fov, up: V(-Math.sin(rot), Math.cos(rot), 0) };
   }
   function setPose(p) { camera.position.copy(p.pos); camBase.copy(p.pos); look.copy(p.look); camera.up.copy(p.up); camera.lookAt(look); camera.fov = p.fov; camera.updateProjectionMatrix(); }
   function diveTo(key) {
@@ -1018,8 +1029,8 @@ export function createStage(canvas, { reduced }) {
       const c0 = laptopScreen ? laptopCover() : null;
       if (c0) { camera.position.copy(c0.pos); camera.lookAt(c0.look); render(); }
       camera.position.copy(keep.p); camera.fov = keep.f; camera.updateProjectionMatrix(); camera.lookAt(look);
-      // The four worlds too, in idle time while the card waits: nothing new compiles once the film runs.
-      ['risk', 'packets', 'signals', 'privilege'].forEach((k, i) => setTimeout(() => { if (!op) prefetch(k); }, 200 + i * 700));
+      // The five worlds too, in idle time while the card waits: nothing new compiles once the film runs.
+      WORLD_ORDER.forEach((k, i) => setTimeout(() => { if (!op) prefetch(k); }, 200 + i * 700));
     }).catch(() => {});
     return warmed;
   }
@@ -1064,14 +1075,14 @@ export function createStage(canvas, { reduced }) {
     camBase.copy(camera.position); target.fov = baseFov;
     if (!o.office) o.onOffice?.();
     stop(); o.resolve();
-    // The 3D stage is hidden behind the terminal now: build the four worlds during the storm, where a dropped
+    // The 3D stage is hidden behind the terminal now: build the worlds during the storm, where a dropped
     // frame cannot be seen, not during the calm desktop that opens it.
-    ['risk', 'packets', 'signals', 'privilege'].forEach((k, i) => setTimeout(() => prefetch(k), 2600 + i * 1500));
+    WORLD_ORDER.forEach((k, i) => setTimeout(() => prefetch(k), 2600 + i * 1500));
   }
   function cancelOpening() { if (!op) return; endOpening(); snap(); camera.fov = baseFov; camera.updateProjectionMatrix(); }
   const compiled = new Set(), warmRT = new THREE.WebGLRenderTarget(64, 36);
   function prefetch(key) {
-    if (!EVID[key]) return;   // worlds only: the sealed case has none
+    if (!EVID[key]) return;
     if (compiled.has(key)) return; compiled.add(key);
     // Build, compile and draw each world once, off screen and in idle time, so the dive never waits on it.
     const idle = window.requestIdleCallback || ((f) => setTimeout(f, 200));
@@ -1092,7 +1103,7 @@ export function createStage(canvas, { reduced }) {
     const c = cardMeshes.find((x) => x.key === key); if (!c) return;
     const img = c.mesh.material.map.image, g = img.getContext('2d');
     const k = img.width / 720;
-    g.save(); g.translate(img.width * 0.8, img.height * 0.74); g.rotate(-0.14); g.scale(k * 0.75, k * 0.75);
+    g.save(); g.translate(img.width * 0.8, img.height * (key === 'regulatory' ? 0.80 : 0.74)); g.rotate(-0.14); g.scale(k * 0.75, k * 0.75);
     g.globalAlpha = 0.85; g.strokeStyle = '#b3261e'; g.fillStyle = '#b3261e'; g.lineWidth = 6;
     g.strokeRect(-130, -46, 260, 92); g.font = '800 64px "IBM Plex Mono", Menlo, monospace'; g.textAlign = 'center'; g.fillText('FILED', 0, 23);
     g.restore(); c.mesh.material.map.needsUpdate = true;

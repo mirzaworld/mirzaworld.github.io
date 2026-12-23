@@ -1,4 +1,4 @@
-// The four case worlds, built as real places (director's script "The Red Thread", film_script_v2.md §2).
+// The five case worlds, built as real places (director's script "The Red Thread", film_script_v2.md §2).
 // Each opens on a red light (the match cut from the board's red pin) and holds on an end frame.
 import * as THREE from 'three';
 import { V, seeded, canvasTex, speckle, surface, place, rain, screen, rig } from './kit.js';
@@ -584,16 +584,212 @@ function cage(env, small) {
   };
 }
 
+// =====================================================================================
+// 05 · Regulatory: THE CHAMBERS after hours (film_script_v7). Opens on the sealed envelope, clipped to the response
+// file; the red is the file tape. No screens: the evidence here is paper, and the paper stays private.
+// =====================================================================================
+function rod(a, b, r, mat, parent) {
+  const d = b.clone().sub(a), m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 8), mat);
+  m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); parent.add(m); return m;
+}
+// Spine canvases: a bare act (title only, read top to bottom) and a law report (gilt bars, an illegible label).
+function spineTex(title) {
+  return canvasTex(192, 1024, (g, w, h) => {
+    g.fillStyle = '#e8e0cc'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(0,0,0,.06)'; g.fillRect(0, 0, 10, h); g.fillRect(w - 10, 0, 10, h);
+    g.save(); g.translate(w / 2 + 2, 70); g.rotate(Math.PI / 2); g.fillStyle = '#111'; g.font = `600 44px ${SANS}`; g.textBaseline = 'middle'; g.fillText(title, 0, 0); g.restore();
+  });
+}
+function reportSpine(r) {
+  return canvasTex(64, 256, (g, w, h) => {
+    g.fillStyle = '#d0d0d0'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#f2e2a8'; for (const y of [0.1, 0.13, 0.86, 0.89]) g.fillRect(4, y * h, w - 8, 3);
+    g.fillStyle = '#5a5a5a'; g.fillRect(8, 0.3 * h, w - 16, 0.22 * h);
+    g.strokeStyle = '#e6d6a0'; g.lineWidth = 2; for (let i = 0; i < 4; i++) { g.beginPath(); const y = 0.33 * h + i * 12; g.moveTo(14, y); for (let x = 14; x < w - 14; x += 6) g.lineTo(x, y + (r() - 0.5) * 4); g.stroke(); }
+  });
+}
+function scribble(g, x, y, len, r) {
+  g.beginPath(); g.moveTo(x, y); let cx = x;
+  while (cx < x + len) { const s = 10 + r() * 22; g.bezierCurveTo(cx + s * 0.3, y - 6 - r() * 8, cx + s * 0.7, y + 4 + r() * 6, cx + s, y + (r() - 0.5) * 3); cx += s; if (r() < 0.12) { cx += 10; g.moveTo(cx, y); } }
+  g.stroke();
+}
+function chambers(env, small, shared) {
+  const scene = base(env, 0x050607, new THREE.Fog(0x0a0b0d, 8, 20)); scene.environmentIntensity = 0.07;
+  const r = seeded(505), DESK = 0.766;
+  // Room: terrazzo, distempered walls, a window in the +x wall.
+  const terrazzo = surface(512, 512, (g, w, h) => { g.fillStyle = '#b9b2a3'; g.fillRect(0, 0, w, h); speckle(g, w, h, 26000, ['#8a8174', '#d8d2c6', '#6f6a60', '#a39a8b'], 3, r); }, [6, 7], 0.8);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 4.2), std(0xffffff, 0.35, 0, terrazzo)); floor.rotation.x = -Math.PI / 2; floor.position.z = -0.5; floor.receiveShadow = true; scene.add(floor);
+  const wallM = std(0xd6cfbf, 0.95), skirt = std(0x8f877a, 0.8);
+  box(0.1, 3, 4.2, wallM, [-1.85, 1.5, -0.5], scene); box(3.8, 3, 0.1, wallM, [0, 1.5, -2.65], scene); box(3.8, 3, 0.1, wallM, [0, 1.5, 1.65], scene);
+  // +x wall around the window opening (z -2.2..-1.0, y 0.9..2.1)
+  box(0.1, 3, 0.4, wallM, [1.85, 1.5, -2.4], scene); box(0.1, 3, 2.6, wallM, [1.85, 1.5, 0.3], scene);
+  box(0.1, 0.9, 1.2, wallM, [1.85, 0.45, -1.6], scene); box(0.1, 0.9, 1.2, wallM, [1.85, 2.55, -1.6], scene);
+  box(0.02, 0.1, 4.2, skirt, [-1.79, 0.05, -0.5], scene); box(3.6, 0.1, 0.02, skirt, [0, 0.05, -2.59], scene);
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 4.2), std(0xe4e0d6, 0.9)); ceil.rotation.x = Math.PI / 2; ceil.position.set(0, 3, -0.5); scene.add(ceil);
+  // Desk: teak top under a float-glass sheet, two pedestals, a modesty panel.
+  const teak = surface(1024, 256, (g, w, h) => { g.fillStyle = '#5a3a22'; g.fillRect(0, 0, w, h); for (let i = 0; i < 220; i++) { g.strokeStyle = `rgba(${r() < 0.5 ? '30,16,8' : '110,70,40'},${0.08 + r() * 0.15})`; g.lineWidth = 1 + r() * 2; const y = r() * h; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(w * 0.3, y + r() * 10 - 5, w * 0.7, y + r() * 10 - 5, w, y + r() * 6 - 3); g.stroke(); } }, null, 1.2);
+  const teakM = std(0xffffff, 0.5, 0, teak);
+  box(1.5, 0.04, 0.75, teakM, [0, 0.743, 0], scene);
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.006, 0.75), new THREE.MeshStandardMaterial({ color: 0xdfeae4, transparent: true, opacity: 0.14, roughness: 0.05, depthWrite: false })); glass.position.set(0, DESK - 0.003, 0); scene.add(glass);
+  const edgeM = std(0x5f8f7a, 0.1); box(1.5, 0.006, 0.006, edgeM, [0, DESK - 0.003, 0.372], scene, { cast: false }); box(1.5, 0.006, 0.006, edgeM, [0, DESK - 0.003, -0.372], scene, { cast: false });
+  box(0.006, 0.006, 0.75, edgeM, [0.747, DESK - 0.003, 0], scene, { cast: false }); box(0.006, 0.006, 0.75, edgeM, [-0.747, DESK - 0.003, 0], scene, { cast: false });
+  for (const x of [-0.55, 0.55]) box(0.4, 0.72, 0.7, teakM, [x, 0.36, 0], scene);
+  box(0.7, 0.5, 0.02, teakM, [0, 0.47, -0.34], scene);
+  // Statute row: the two bare acts, then four law reports, between steel L bookends. Spines face the advocate (+z).
+  const cream = std(0xe8e0cc, 0.8), pages = std(0xece6d6, 0.9), gT = reportSpine(r);
+  [['SALES TAX ACT, 1990', 0.245], ['INCOME TAX ORDINANCE, 2001', 0.245]].forEach(([t, hgt], i) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.045, hgt, 0.16), [cream, cream, pages, cream, new THREE.MeshStandardMaterial({ map: spineTex(t), roughness: 0.7 }), cream]);
+    m.position.set(-0.5375 + i * 0.045, DESK + hgt / 2, -0.18); m.castShadow = m.receiveShadow = true; scene.add(m);
+  });
+  [0x161616, 0x1f3a2c, 0x1c2740, 0x8a6a45].forEach((c, i) => {
+    const cl = std(c, 0.75), m = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.28, 0.16), [cl, cl, pages, cl, new THREE.MeshStandardMaterial({ map: gT, color: c, roughness: 0.6 }), cl]);
+    m.position.set(-0.4475 + i * 0.045, DESK + 0.14, -0.18); m.castShadow = m.receiveShadow = true; scene.add(m);
+  });
+  const steelM = std(0x3a3c40, 0.4, 0.6);
+  for (const x of [-0.575, -0.275]) { box(0.004, 0.16, 0.1, steelM, [x, DESK + 0.08, -0.18], scene); box(0.04, 0.004, 0.1, steelM, [x + (x < -0.4 ? -0.02 : 0.02), DESK + 0.002, -0.18], scene); }
+  // The response file, leaning 8° back on the law reports: buff card cover, five tabs, the envelope clipped to its head.
+  const file = new THREE.Group(); file.position.set(-0.345, DESK, -0.027); file.rotation.x = -0.1396; scene.add(file);
+  const buff = std(0xc9b58a, 0.85);
+  const edgeT = canvasTex(64, 256, (g, w, h) => { g.fillStyle = '#ece6d6'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(90,90,90,.35)'; for (let x = 0; x < w; x += 3) g.fillRect(x, 0, 1, h); });
+  const edgeM2 = new THREE.MeshStandardMaterial({ map: edgeT, roughness: 0.9 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.297, 0.035), [edgeM2, buff, pages, pages, buff, buff]); body.position.set(0, 0.1485, -0.0175); body.castShadow = body.receiveShadow = true; file.add(body);
+  ['Exhibit index', 's. 33', 's. 34', 'ITO 2001', 'Chain of custody'].forEach((t, i) => {
+    const col = ['#d9c69a', '#b9bcbf', '#c8dcc0', '#c4d4e6', '#f2f0ea'][i];
+    const tt = canvasTex(128, 240, (g, w, h) => { g.fillStyle = col; g.fillRect(0, 0, w, h); g.save(); g.translate(w * 0.62, h / 2); g.rotate(-Math.PI / 2); g.fillStyle = '#1a1a1a'; g.font = `500 21px ${MONO}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 0, 0); g.restore(); });
+    const tab = new THREE.Mesh(new THREE.PlaneGeometry(0.016, 0.03), new THREE.MeshStandardMaterial({ map: tt, roughness: 0.8, side: THREE.DoubleSide }));
+    tab.position.set(0.113, 0.03 + i * 0.055, -0.003); file.add(tab);
+  });
+  const envM = new THREE.Mesh(new THREE.PlaneGeometry(0.229, 0.162), new THREE.MeshStandardMaterial({ map: shared.envelope, roughness: 0.9 }));
+  envM.position.set(0, 0.216, 0.002); envM.castShadow = envM.receiveShadow = true; file.add(envM);
+  const clip = shared.clip(); clip.position.set(0, 0.297, -0.002); file.add(clip);
+  const evWin = new THREE.Object3D(); evWin.position.set(0, 0.219, 0.0021); evWin.userData.rect = [0.1832, 0.1296]; file.add(evWin);
+  // Red cotton file tape, tied once around at 105 mm, a bow and two tails that lift in the fan's draught.
+  const tapeM = std(0xb01e22, 0.85);
+  box(0.2112, 0.012, 0.0006, tapeM, [0, 0.105, 0.0003], file); box(0.2112, 0.012, 0.0006, tapeM, [0, 0.105, -0.0353], file);
+  for (const sx of [-1, 1]) box(0.0006, 0.012, 0.0356, tapeM, [sx * 0.1053, 0.105, -0.0175], file);
+  const bow = new THREE.Group(); bow.position.set(0.03, 0.105, 0.001); file.add(bow);
+  for (const sx of [-1, 1]) { const l = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.003, 6, 20), tapeM); l.scale.set(1, 0.55, 0.25); l.position.set(sx * 0.016, 0.003, 0.002); l.rotation.z = sx * 0.3; l.castShadow = true; bow.add(l); }
+  box(0.016, 0.014, 0.006, tapeM, [0, 0, 0.003], bow);
+  const tail = (len, x, rz) => { const p = new THREE.Group(); p.position.set(x, -0.004, 0.004); p.rotation.z = rz; bow.add(p); box(0.012, len, 0.0006, tapeM, [0, -len / 2, 0], p); return p; };
+  const tailA = tail(0.07, -0.004, 0.2), tailB = tail(0.085, 0.005, -0.15);
+  // The custody register, open: a header, four column heads, rows of unreadable pen.
+  const reg = new THREE.Group(); reg.position.set(0.22, DESK + 0.001, 0.02); reg.rotation.y = -0.12; scene.add(reg);
+  const regT = canvasTex(1680, 1200, (g, w, h) => {
+    g.fillStyle = '#efe9da'; g.fillRect(0, 0, w, h);
+    const gut = g.createLinearGradient(w / 2 - 60, 0, w / 2 + 60, 0); gut.addColorStop(0, 'rgba(0,0,0,0)'); gut.addColorStop(0.5, 'rgba(0,0,0,.22)'); gut.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gut; g.fillRect(w / 2 - 60, 0, 120, h);
+    g.strokeStyle = 'rgba(70,110,170,.35)'; g.lineWidth = 2; for (let y = 160; y < h - 40; y += 52) { g.beginPath(); g.moveTo(40, y); g.lineTo(w / 2 - 30, y); g.moveTo(w / 2 + 30, y); g.lineTo(w - 40, y); g.stroke(); }
+    g.fillStyle = '#1b1b1d'; g.font = `600 44px ${MONO}`; g.fillText('Chain of custody', 60, 80);
+    g.font = `500 26px ${MONO}`; [['Item', 60], ['Received', 250], ['Handed to', 470], ['Initials', 690]].forEach(([t, x]) => g.fillText(t, x, 140));
+    g.strokeStyle = '#1d2540'; g.lineWidth = 2.2;
+    for (let i = 0; i < 18; i++) { const y = 200 + i * 52; scribble(g, 60, y, 140 + r() * 40, r); scribble(g, 250, y, 150 + r() * 40, r); scribble(g, 470, y, 150 + r() * 40, r); scribble(g, 700, y, 50, r); }
+    for (let i = 0; i < 9; i++) { const y = 200 + i * 52, x = w / 2 + 60; scribble(g, x, y, 150, r); scribble(g, x + 190, y, 160, r); scribble(g, x + 410, y, 160, r); scribble(g, x + 640, y, 50, r); }
+  });
+  const regM = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.3), new THREE.MeshStandardMaterial({ map: regT, roughness: 0.85 })); regM.rotation.x = -Math.PI / 2; regM.receiveShadow = true; reg.add(regM);
+  box(0.43, 0.008, 0.31, std(0x2a2420, 0.7), [0, -0.0045, 0], reg);
+  const cT = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#efe9da'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(70,110,170,.35)'; g.lineWidth = 2; for (let y = 16; y < h; y += 22) { g.beginPath(); g.moveTo(0, y); g.lineTo(w - 10, y); g.stroke(); } });
+  const cGeo = new THREE.PlaneGeometry(0.06, 0.06, 4, 4); cGeo.rotateX(-Math.PI / 2);
+  const cBase = cGeo.attributes.position.array.slice();
+  const corner = new THREE.Mesh(cGeo, new THREE.MeshStandardMaterial({ map: cT, roughness: 0.85, side: THREE.DoubleSide })); corner.position.set(0.18, 0.0006, -0.12); corner.castShadow = true; reg.add(corner);
+  const lift = (a) => { const p = cGeo.attributes.position; for (let i = 0; i < p.count; i++) { const u = cBase[i * 3], v = cBase[i * 3 + 2], s = (u - v) / 0.12 + 0.5; p.setY(i, s > 0.5 ? a * ((s - 0.5) / 0.5) ** 2 : 0); } p.needsUpdate = true; cGeo.computeVertexNormals(); };
+  { const pen = new THREE.Group(); pen.position.set(0.012, 0.005, 0.03); pen.rotation.y = 0.35; reg.add(pen);
+    const b2 = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.14, 6), std(0xf2f2ee, 0.4)); b2.rotation.x = Math.PI / 2; b2.castShadow = true; pen.add(b2);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.045, 6), std(0x1f3c8a, 0.4)); cap.rotation.x = Math.PI / 2; cap.position.z = -0.05; pen.add(cap); }
+  // Tea, finished: a cup and saucer, a dry ring inside.
+  { const por = std(0xf4f2ee, 0.25);
+    const sau = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.008, 28), por); sau.position.set(0.5, DESK + 0.004, 0.2); sau.castShadow = sau.receiveShadow = true; scene.add(sau);
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.032, 0.065, 28, 1, true), new THREE.MeshStandardMaterial({ color: 0xf4f2ee, roughness: 0.25, side: THREE.DoubleSide })); cup.position.set(0.5, DESK + 0.0405, 0.2); cup.castShadow = true; scene.add(cup);
+    const ringT = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#f4f2ee'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(107,74,42,.7)'; g.lineWidth = 5; g.beginPath(); g.arc(w / 2, h / 2, w * 0.42, 0, Math.PI * 2); g.stroke(); });
+    const fl = new THREE.Mesh(new THREE.CircleGeometry(0.032, 28), new THREE.MeshStandardMaterial({ map: ringT, roughness: 0.3 })); fl.rotation.x = -Math.PI / 2; fl.position.set(0.5, DESK + 0.0085, 0.2); scene.add(fl); }
+  // The lamp: black steel, an open shade, a 3000K bulb. It is the key light and casts nothing itself.
+  const HEAD = V(-0.47, 1.195, 0.08), AIM = V(-0.33, 0.9, -0.06), dir = AIM.clone().sub(HEAD).normalize();
+  { const blk = std(0x111214, 0.4, 0.6), lamp = new THREE.Group(); scene.add(lamp);
+    const bs = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.025, 28), blk); bs.position.set(-0.66, DESK + 0.0125, 0.12); lamp.add(bs);
+    rod(V(-0.66, 0.79, 0.12), V(-0.62, 1.13, 0.05), 0.006, blk, lamp); rod(V(-0.62, 1.13, 0.05), HEAD, 0.006, blk, lamp);
+    const q = new THREE.Quaternion().setFromUnitVectors(V(0, -1, 0), dir);
+    const outer = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.075, 0.12, 28, 1, true), blk); outer.quaternion.copy(q); outer.position.copy(HEAD).addScaledVector(dir, 0.06); lamp.add(outer);
+    const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.0195, 0.0745, 0.12, 28, 1, true), new THREE.MeshStandardMaterial({ color: 0xf0ece4, roughness: 0.8, side: THREE.BackSide })); inner.quaternion.copy(q); inner.position.copy(outer.position); lamp.add(inner);
+    const bulb = new THREE.Mesh(new THREE.CircleGeometry(0.045, 24), new THREE.MeshBasicMaterial({ color: new THREE.Color(K3000).multiplyScalar(2.5), toneMapped: false })); bulb.position.copy(HEAD).addScaledVector(dir, 0.09); bulb.lookAt(AIM); lamp.add(bulb);
+    lamp.traverse((m) => { if (m.isMesh) m.castShadow = false; }); }
+  const key = spot(K3000, 0.36, HEAD.toArray(), AIM.toArray(), 0.62, 0.55, small ? 1024 : 2048, scene); key.shadow.normalBias = 0.004; key.shadow.camera.near = 0.05;
+  { const b = new THREE.PointLight(K3000, 0.06, 1.2, 2); b.position.set(-0.3, 0.8, 0.12); scene.add(b); }
+  // Furniture: the advocate's chair pushed back and empty, two visitor chairs, a carton of records.
+  place(scene, 'modern_arm_chair_01', [0.3, 0, 0.8], Math.PI + 0.35, 1);
+  place(scene, 'plastic_monobloc_chair_01', [-0.35, 0, -0.8], 0.15, 1);
+  place(scene, 'plastic_monobloc_chair_01', [0.4, 0, -0.95], -0.25, 1);
+  place(scene, 'cardboard_box_01', [-1.05, 0, 0.3], 0.3, 0.8);
+  // The law-report wall on -x: a teak carcass, six shelves, about 300 volumes, spines toward the room. No maroon.
+  { const cz = -1.1, cx = -1.59;
+    box(0.02, 2.3, 2.4, teakM, [-1.79, 1.15, cz], scene); for (const z of [-2.3, 0.1]) box(0.32, 2.3, 0.025, teakM, [cx, 1.15, z], scene);
+    box(0.32, 0.025, 2.4, teakM, [cx, 2.3, cz], scene);
+    const shelves = [0.08, 0.45, 0.82, 1.19, 1.56, 1.93]; for (const y of shelves) box(0.32, 0.025, 2.4, teakM, [cx, y, cz], scene);
+    const cells = []; for (const y of shelves) { let z = -2.28; while (z < 0.06) { const w = 0.035 + r() * 0.025, h = 0.25 + r() * 0.04; if (z + w > 0.08) break; cells.push([y + 0.0125 + h / 2, z + w / 2, w, h]); z += w + (r() < 0.04 ? 0.03 : 0.001); } }
+    const sideM = std(0xffffff, 0.75), spineM = new THREE.MeshStandardMaterial({ map: gT, roughness: 0.6 });
+    const vols = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), [spineM, sideM, sideM, sideM, sideM, sideM], cells.length);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), col = new THREE.Color(), cols = [0x161616, 0x1f3a2c, 0x1c2740, 0x8a6a45, 0x55585c];
+    cells.forEach(([y, z, w, h], i) => { m4.compose(V(-1.43 - 0.095, y, z), q, V(0.17, h, w)); vols.setMatrixAt(i, m4); vols.setColorAt(i, col.setHex(cols[(r() * cols.length) | 0])); });
+    vols.castShadow = vols.receiveShadow = true; scene.add(vols);
+    box(0.06, 0.04, 1.22, std(0xf2f2f2, 0.6), [-1.76, 2.45, cz], scene, { cast: false });   // a 4-ft tube batten, off
+  }
+  // The steel almirah on the -z wall, enamel green-grey; the door to the corridor, closed.
+  { const en = std(0x6d7a72, 0.45, 0.25);
+    box(0.91, 1.83, 0.48, en, [-0.75, 0.915, -2.36], scene);
+    box(0.004, 1.7, 0.002, std(0x2a2f2c, 0.6), [-0.75, 0.93, -2.119], scene, { cast: false });
+    box(0.012, 0.16, 0.02, std(0xc8ccd0, 0.2, 1), [-0.72, 1.0, -2.11], scene);
+    const esc = new THREE.Mesh(new THREE.CircleGeometry(0.012, 16), std(0xb8a060, 0.3, 1)); esc.position.set(-0.78, 1.0, -2.118); scene.add(esc);
+    box(0.9, 2.1, 0.04, std(0x5a3a22, 0.55), [1.2, 1.05, -2.58], scene); box(0.1, 0.015, 0.03, std(0xb8a060, 0.3, 1), [0.86, 1.0, -2.545], scene); }
+  // Pedestal fan, off-white, oscillating toward the desk: a blur disc, never discrete blades (no strobing).
+  const YAW_DESK = -0.293, fan = new THREE.Group(); fan.position.set(0.25, 0, -2.05); scene.add(fan);
+  const fanHead = new THREE.Group(); fanHead.position.y = 1.15; fan.add(fanHead);
+  let blades;
+  { const pl = std(0xe9e6dc, 0.45);
+    const fb = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.04, 28), pl); fb.position.y = 0.02; fb.castShadow = true; fan.add(fb);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1.05, 10), pl); pole.position.y = 0.565; pole.castShadow = true; fan.add(pole);
+    const mot = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.14, 20), pl); mot.rotation.x = Math.PI / 2; mot.position.z = -0.06; mot.castShadow = true; fanHead.add(mot);
+    const wireT = canvasTex(256, 256, (g, w, h) => { g.clearRect(0, 0, w, h); g.strokeStyle = '#e9e6dc'; g.lineWidth = 2.5; for (let rr = 18; rr < 128; rr += 11) { g.beginPath(); g.arc(128, 128, rr, 0, Math.PI * 2); g.stroke(); } for (let a = 0; a < 24; a++) { g.beginPath(); g.moveTo(128, 128); g.lineTo(128 + Math.cos(a / 24 * Math.PI * 2) * 126, 128 + Math.sin(a / 24 * Math.PI * 2) * 126); g.stroke(); } });
+    const gM = new THREE.MeshStandardMaterial({ map: wireT, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.5 }), gD = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: wireT, alphaTest: 0.5 });
+    for (const z of [0.04, 0.12]) { const gd = new THREE.Mesh(new THREE.CircleGeometry(0.21, 32), gM); gd.position.z = z; gd.castShadow = true; gd.customDepthMaterial = gD; fanHead.add(gd); }
+    const blurT = canvasTex(256, 256, (g, w, h) => { g.clearRect(0, 0, w, h); for (let a = 0; a < 3; a++) { const a0 = a / 3 * Math.PI * 2; const gr = g.createConicGradient ? g.createConicGradient(a0, 128, 128) : null; if (gr) { gr.addColorStop(0, 'rgba(200,205,210,.9)'); gr.addColorStop(0.2, 'rgba(200,205,210,0)'); gr.addColorStop(1, 'rgba(200,205,210,0)'); g.fillStyle = gr; } else g.fillStyle = 'rgba(200,205,210,.3)'; g.beginPath(); g.arc(128, 128, 124, 0, Math.PI * 2); g.fill(); } });
+    blades = new THREE.Mesh(new THREE.CircleGeometry(0.2, 32), new THREE.MeshBasicMaterial({ map: blurT, transparent: true, opacity: 0.35, depthWrite: false })); blades.position.z = 0.08; fanHead.add(blades); }
+  // The window: white enamel frame, a steel grille (its shadow is the night's), the lane's sodium haze beyond.
+  { const wh = std(0xeeeeea, 0.4);
+    box(0.06, 0.05, 1.2, wh, [1.8, 0.925, -1.6], scene); box(0.06, 0.05, 1.2, wh, [1.8, 2.075, -1.6], scene); box(0.06, 1.2, 0.05, wh, [1.8, 1.5, -2.175], scene); box(0.06, 1.2, 0.05, wh, [1.8, 1.5, -1.025], scene); box(0.04, 1.2, 0.03, wh, [1.8, 1.5, -1.6], scene);
+    const gl = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), new THREE.MeshStandardMaterial({ color: 0x9fb0b8, transparent: true, opacity: 0.12, roughness: 0.05, depthWrite: false })); gl.rotation.y = -Math.PI / 2; gl.position.set(1.81, 1.5, -1.6); scene.add(gl);
+    const grT = canvasTex(512, 512, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#26282a'; for (let x = 0; x < w; x += w / 12) g.fillRect(x, 0, 6, h); for (const y of [h / 3, 2 * h / 3]) g.fillRect(0, y, w, 8); g.fillRect(0, 0, w, 6); g.fillRect(0, h - 6, w, 6); });
+    const grille = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), new THREE.MeshStandardMaterial({ map: grT, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.6, metalness: 0.3 }));
+    grille.rotation.y = -Math.PI / 2; grille.position.set(1.76, 1.5, -1.6); grille.castShadow = true; grille.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: grT, alphaTest: 0.5 }); scene.add(grille);
+    const sky = canvasTex(4, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#0b1018'); gr.addColorStop(0.6, '#141418'); gr.addColorStop(1, '#3a2610'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+    const bd = new THREE.Mesh(new THREE.PlaneGeometry(6, 5), new THREE.MeshBasicMaterial({ map: sky, fog: false })); bd.rotation.y = -Math.PI / 2; bd.position.set(4, 1.5, -1.6); scene.add(bd); }
+  // The lane's high-pressure sodium lantern, through the grille onto the far wall (desktop shadows only).
+  { const s = spot(0xff9a3c, 40, [5, 4.2, 0.4], [0.35, 0.7, -2.6], 0.18, 0.35, small ? 0 : 1024, scene); if (!small) { s.shadow.camera.near = 2; s.shadow.normalBias = 0.01; } }
+  scene.add(new THREE.HemisphereLight(0x1a2233, 0x000000, 0.05));
+  const FOCUS = new THREE.Vector3(); evWin.updateWorldMatrix(true, false); evWin.getWorldPosition(FOCUS);
+  return {
+    scene, ev: () => rectOf(evWin),
+    // One continuous dolly-and-boom off the envelope, ending just behind the advocate's empty chair (v7 §4).
+    pull: [{ t: 3.35, pos: [0.62, 1.48, 1.25], look: [-0.71, 0.9, -0.25], mm: 32 }],
+    focus: () => FOCUS,
+    dof: (t) => { const k = Math.max(0, Math.min(1, (t - 2.4) / 1.2)); return { aperture: 0.0016 + k * 0.0006, maxblur: 0.006 + k * 0.002 }; },
+    update(t, dt) {
+      const yaw = YAW_DESK + 0.7 * Math.sin((2 * Math.PI * (t - 3)) / 12);
+      fanHead.rotation.y = yaw; blades.rotation.z = t * 2.0;
+      const s = dt === 0 ? 0 : Math.pow(Math.max(0, Math.cos(yaw - YAW_DESK)), 6);
+      tailA.rotation.x = 0.06 + 0.1 * s * Math.sin(2 * Math.PI * 1.3 * t);
+      tailB.rotation.x = 0.04 + 0.12 * s * Math.sin(2 * Math.PI * 1.3 * t + 1.1);
+      lift(0.004 + 0.01 * s * (0.5 + 0.5 * Math.sin(2 * Math.PI * 0.9 * t)));
+    },
+  };
+}
+
 export const WORLD_INFO = {
   risk: { eyebrow: '01 · Risk', title: 'The room that decides.', lines: ['$1.996M exposure, modelled. $356.9K cut for $18K a year.'], href: 'https://github.com/mirzaworld/grc-risk-advisory' },
   packets: { eyebrow: '02 · Detection', title: 'The quiet move.', lines: ['One lateral move in 1,415 packets, over SMB (T1021.002).'], href: 'https://github.com/mirzaworld/network-security-assessments' },
   signals: { eyebrow: '03 · Wireless', title: 'The air is not private.', lines: ['A signal ~9 dB below the noise, recovered. Code brute-forced in under a second.'], href: 'https://github.com/mirzaworld/wireless-rf-security' },
   privilege: { eyebrow: '04 · Hardening', title: 'Knock. Refused.', lines: ['Password logins refused. Discovery mapped to T1046.'], href: 'https://github.com/mirzaworld/linux-container-security-foundations' },
+  regulatory: { eyebrow: '05 · Regulatory', title: 'Every assertion, answered.', lines: ['Response filed on time. Assessment withdrawn in full: ~$21K removed.'], href: null, sealed: 'Client matter · no documents published · privileged' },
 };
-export const WORLD_ORDER = ['risk', 'packets', 'signals', 'privilege'];
+export const WORLD_ORDER = ['risk', 'packets', 'signals', 'privilege', 'regulatory'];
 
-export function createWorlds(env, small) {
-  const make = { risk: boardroom, packets: dataHall, signals: roof, privilege: cage };
+export function createWorlds(env, small, shared) {
+  const make = { risk: boardroom, packets: dataHall, signals: roof, privilege: cage, regulatory: chambers };
   const cache = {};
-  return (key) => (cache[key] ||= make[key](env, small));
+  return (key) => (cache[key] ||= make[key](env, small, shared));
 }

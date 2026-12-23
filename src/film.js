@@ -97,8 +97,16 @@ function fillHud(key) {
   const w = WORLD_INFO[key];
   hud.querySelector('.hud-eyebrow').textContent = w.eyebrow;
   hud.querySelector('.hud-title').textContent = w.title;
-  hud.querySelector('.hud-lines').textContent = w.lines.join(' ');
-  hud.querySelector('.hud-ev').href = w.href;
+  // "~" is read as "about" (the panel's figures say it with their own label).
+  const ln = hud.querySelector('.hud-lines'); ln.textContent = '';
+  w.lines.join(' ').split('~').forEach((part, i) => {
+    if (i) { const t = document.createElement('span'); t.setAttribute('aria-hidden', 'true'); t.textContent = '~'; const a = document.createElement('span'); a.className = 'visually-hidden'; a.textContent = 'about '; ln.append(t, a); }
+    ln.append(part);
+  });
+  // A privileged case has no evidence link: its caption stands in, as plain text.
+  const ev = hud.querySelector('.hud-ev'), sl = hud.querySelector('.hud-sealed');
+  ev.hidden = !w.href; if (w.href) ev.href = w.href;
+  sl.hidden = !w.sealed; sl.textContent = w.sealed || '';
 }
 function openWorld(key) {
   stage.show(key); fillHud(key);
@@ -169,17 +177,8 @@ addEventListener('click', (e) => {
   if (e.target.closest('a,button,.panel,header,.mute,.hud')) return;
   if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 8) return;
   const key = stage.pick(e.clientX, e.clientY);
-  if (WORLD_INFO[key]) enter(key); else if (key) sealed(key);
+  if (WORLD_INFO[key]) enter(key);
 });
-// A case with no world (05, privileged): no dive. Bring its card to the middle and light its caption a moment.
-let sealedTimer = 0;
-function sealed(key) {
-  const art = document.getElementById('case-' + key), cap = art?.querySelector('.sealed'); if (!art) return;
-  const r = art.getBoundingClientRect();
-  if (r.top > innerHeight * 0.5 || r.bottom < innerHeight * 0.5) art.scrollIntoView({ block: 'center', behavior: reduced ? 'instant' : 'smooth' });
-  if (!cap) return;
-  clearTimeout(sealedTimer); cap.classList.add('flash'); sealedTimer = setTimeout(() => cap.classList.remove('flash'), reduced ? 1600 : 1400);
-}
 let hoverRaf = 0;
 addEventListener('pointermove', (e) => {
   if (!stage || inside || e.pointerType !== 'mouse' || hoverRaf) return;
